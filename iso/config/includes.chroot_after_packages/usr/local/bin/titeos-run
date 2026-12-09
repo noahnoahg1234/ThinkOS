@@ -49,8 +49,8 @@ while [ $# -gt 0 ]; do
 done
 [ $# -ge 1 ] || { sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 
-gui() { [ -z "${TITEOS_NOGUI:-}" ] && [ ! -t 0 ] && [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] && command -v zenity >/dev/null; }
-die() { if gui; then zenity --error --title="Windows Subsystem" --width=460 --text="$*" 2>/dev/null; else printf 'titeos-run: %s\n' "$*" >&2; fi; exit 1; }
+gui() { [ -z "${TITEOS_NOGUI:-}" ] && [ ! -t 0 ] && [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] && command -v titeos-dialog >/dev/null; }
+die() { if gui; then titeos-dialog --error --title="Windows Subsystem" --width=460 --text="$*" 2>/dev/null; else printf 'titeos-run: %s\n' "$*" >&2; fi; exit 1; }
 mkdir -p "$CACHE"
 
 # ---- Proton-style environment ----
@@ -140,7 +140,7 @@ $(printf '%s\n' "${why[@]}")
 
 Install them now? They are downloaded from Microsoft."
     if gui; then
-        zenity --question --title="Windows Subsystem" --width=520 --text="$msg" \
+        titeos-dialog --question --title="Windows Subsystem" --width=520 --text="$msg" \
                --ok-label="Install" --cancel-label="Run without" 2>/dev/null || { touch "$stamp"; return 0; }
     elif [ -t 0 ]; then
         printf '%s [Y/n] ' "$msg"; read -r a; [ "${a,,}" = n ] && { touch "$stamp"; return 0; }

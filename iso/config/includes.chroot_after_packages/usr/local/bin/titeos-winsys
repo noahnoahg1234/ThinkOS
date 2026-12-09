@@ -31,16 +31,16 @@ msxml6 riched20 msftedit mfc42 mfc42u gdiplus"
 IMPORT_SUPPORT="msxml6r"
 
 # ---------------------------------------------------------------- UI helpers
-gui() { [ -z "${TITEOS_NOGUI:-}" ] && [ ! -t 0 ] && [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] && command -v zenity >/dev/null; }
-say() { if gui; then zenity --info --title="Windows Subsystem" --width=460 --text="$*" 2>/dev/null; else printf '%s\n' "$*"; fi; }
-die() { if gui; then zenity --error --title="Windows Subsystem" --width=460 --text="$*" 2>/dev/null; else printf 'titeos-winsys: %s\n' "$*" >&2; fi; exit 1; }
+gui() { [ -z "${TITEOS_NOGUI:-}" ] && [ ! -t 0 ] && [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] && command -v titeos-dialog >/dev/null; }
+say() { if gui; then titeos-dialog --info --title="Windows Subsystem" --width=460 --text="$*" 2>/dev/null; else printf '%s\n' "$*"; fi; }
+die() { if gui; then titeos-dialog --error --title="Windows Subsystem" --width=460 --text="$*" 2>/dev/null; else printf 'titeos-winsys: %s\n' "$*" >&2; fi; exit 1; }
 
 # busy TITLE COMMAND...   run a command behind a progress dialog
 busy() {
     local title="$1"; shift
     if gui; then
         ( "$@" > "$CACHE/last.log" 2>&1; echo $? > "$CACHE/last.rc" ) |
-            zenity --progress --pulsate --auto-close --no-cancel --title="Windows Subsystem" \
+            titeos-dialog --progress --pulsate --auto-close --no-cancel --title="Windows Subsystem" \
                    --width=420 --text="$title" 2>/dev/null
         return "$(cat "$CACHE/last.rc" 2>/dev/null || echo 1)"
     else
@@ -70,6 +70,11 @@ write_defaults_reg() {
         printf '\r\n[HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\ThemeManager]\r\n"ThemeActive"="0"\r\n'
     } > "$reg"
     wine regedit /S "$(winepath -w "$reg" 2>/dev/null)" >/dev/null 2>&1
+    # Windows programs use the colours of the current desktop theme (titeos-themes)
+    local theme colors
+    theme=$(cat "${XDG_CONFIG_HOME:-$HOME/.config}/titeos/theme" 2>/dev/null || echo TiteClassic)
+    colors="/usr/share/themes/$theme/titeos/wine-colors.reg"
+    [ -f "$colors" ] && wine regedit /S "$colors" >/dev/null 2>&1
     wineserver -w
 }
 
@@ -151,13 +156,13 @@ EOF
         printf '%s  %-16s %s\n' "${rows[@]}"; return 0
     fi
     local choice
-    choice=$(zenity --list --checklist --title="Windows Components" --width=620 --height=560 \
+    choice=$(titeos-dialog --list --checklist --title="Windows Components" --width=620 --height=560 \
         --text="Genuine Microsoft components, downloaded from Microsoft.\nPrograms ask for what they need automatically; install extras here." \
         --column="" --column="Component" --column="Description" --hide-column=2 --print-column=2 --separator=" " \
         "${rows[@]}" 2>/dev/null) || exit 0
     # shellcheck disable=SC2086
     [ -n "$choice" ] && cmd_install $choice
-    if zenity --question --title="Windows Components" --width=420 \
+    if titeos-dialog --question --title="Windows Components" --width=420 \
         --text="Do you also want to import fonts and system files from a Windows copy you own?" 2>/dev/null; then
         cmd_import
     fi
@@ -225,9 +230,9 @@ cmd_import() {
     cmd_init
     local src="${1:-}"
     if [ -z "$src" ] && gui; then
-        src=$(zenity --file-selection --title="Choose a Windows .iso (or cancel to pick a Windows drive or folder)" \
+        src=$(titeos-dialog --file-selection --title="Choose a Windows .iso (or cancel to pick a Windows drive or folder)" \
               --file-filter="Windows images | *.iso *.ISO *.wim *.esd" 2>/dev/null) \
-          || src=$(zenity --file-selection --directory --title="Choose a Windows drive or folder (the one that contains Windows)" 2>/dev/null) \
+          || src=$(titeos-dialog --file-selection --directory --title="Choose a Windows drive or folder (the one that contains Windows)" 2>/dev/null) \
           || exit 0
     fi
     [ -n "$src" ] || die "Usage: titeos-winsys import WINDOWS.iso|install.wim|/path/to/windows-drive"

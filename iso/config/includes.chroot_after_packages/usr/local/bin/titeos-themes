@@ -1,0 +1,186 @@
+#!/usr/bin/python3 -I
+"""titeos-themes: choose a desktop theme (Windows 95, 2000/ReactOS, XP, 10/11 styles ...).
+
+A theme changes the window frames, controls, taskbar, Start button, fonts and
+wallpaper, and the system colours Windows programs use, so they match too.
+
+    titeos-themes               open the theme picker
+    titeos-themes --list        list the themes
+    titeos-themes --apply NAME  apply a theme (e.g. TiteBlue)
+    titeos-themes --current     print the current theme
+"""
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+INDEX = Path("/usr/share/titeos/themes.json")
+HOME = Path.home()
+CONF_DIR = Path(os.environ.get("XDG_CONFIG_HOME", HOME / ".config")) / "titeos"
+CURRENT = CONF_DIR / "theme"
+PREFIX = Path(os.environ.get("TITEOS_WINEPREFIX", HOME / ".local/share/titeos/winsys"))
+
+
+def themes():
+    return json.loads(INDEX.read_text())
+
+
+def find(name):
+    for t in themes():
+        if t["name"].lower() == name.lower() or t["label"].lower() == name.lower():
+            return t
+    raise SystemExit(f"titeos-themes: no theme called {name!r} (see --list)")
+
+
+def current():
+    try:
+        return CURRENT.read_text().strip()
+    except OSError:
+        return "TiteClassic"
+
+
+def xfconf(channel, prop, value, kind="string"):
+    subprocess.run(["xfconf-query", "-c", channel, "-p", prop, "-n", "-t", kind, "-s", value],
+                   check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def backdrop_props():
+    """Every per-monitor 'last-image' property xfdesktop uses, existing or not."""
+    out = subprocess.run(["xfconf-query", "-c", "xfce4-desktop", "-l"], capture_output=True, text=True).stdout
+    props = {p for p in out.split() if p.endswith("/last-image")}
+    try:
+        mons = subprocess.run(["xrandr", "--listmonitors"], capture_output=True, text=True).stdout
+        for line in mons.splitlines()[1:]:
+            name = line.split()[-1]
+            props.add(f"/backdrop/screen0/monitor{name}/workspace0/last-image")
+    except OSError:
+        pass
+    return sorted(props)
+
+
+def apply_wine_colors(t):
+    """Windows system colours for the user's Windows Subsystem, if it is set up."""
+    if not (PREFIX / "system.reg").exists() or not shutil.which("wine"):
+        return
+    env = dict(os.environ, WINEPREFIX=str(PREFIX), WINEDEBUG="-all")
+    with tempfile.NamedTemporaryFile("wb", suffix=".reg", delete=False) as f:
+        f.write(Path(t["wine_colors"]).read_bytes())
+    subprocess.run(["wine", "regedit", "/S", f.name], env=env, check=False,
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    subprocess.run(["wineserver", "-w"], env=env, check=False)
+    os.unlink(f.name)
+
+
+def apply(t, wallpaper=True, wine=True):
+    xfconf("xsettings", "/Net/ThemeName", t["name"])
+    xfconf("xsettings", "/Gtk/FontName", t["font"])
+    xfconf("xfwm4", "/general/theme", t["name"])
+    xfconf("xfwm4", "/general/title_font", t["title_font"])
+    if wallpaper:
+        for prop in backdrop_props():
+            xfconf("xfce4-desktop", prop, t["wallpaper"])
+    if wine:
+        apply_wine_colors(t)
+    CONF_DIR.mkdir(parents=True, exist_ok=True)
+    CURRENT.write_text(t["name"] + "\n")
+
+
+# ---------------------------------------------------------------- window
+def picker():
+    import gi
+    gi.require_version("Gtk", "3.0")
+    from gi.repository import GdkPixbuf, Gtk
+
+    win = Gtk.Window(title="Display Properties")
+    win.set_default_size(620, 520)
+    win.set_icon_name("preferences-desktop-theme")
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin=10)
+
+    nb = Gtk.Notebook()
+    page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin=10)
+    page.pack_start(Gtk.Label(label="A theme is a background, window style, colours and fonts.\n"
+                                    "Windows programs use the theme's colours too.", xalign=0), False, False, 0)
+
+    store = Gtk.ListStore(GdkPixbuf.Pixbuf, str, str)
+    all_themes = themes()
+    for t in all_themes:
+        try:
+            pix = GdkPixbuf.Pixbuf.new_from_file_at_size(t["preview"], 240, 160)
+        except Exception:  # missing SVG loader: show the name only
+            pix = None
+        store.append([pix, t["label"], t["name"]])
+    view = Gtk.IconView(model=store, pixbuf_column=0, text_column=1)
+    view.set_item_width(250)
+    view.set_columns(2)
+    sw = Gtk.ScrolledWindow(vexpand=True)
+    sw.add(view)
+    page.pack_start(sw, True, True, 0)
+
+    desc = Gtk.Label(xalign=0, wrap=True)
+    page.pack_start(desc, False, False, 0)
+    use_wall = Gtk.CheckButton(label="Use the theme's background picture", active=True)
+    use_wine = Gtk.CheckButton(label="Apply the colours to Windows programs", active=True)
+    page.pack_start(use_wall, False, False, 0)
+    page.pack_start(use_wine, False, False, 0)
+    nb.append_page(page, Gtk.Label(label="Themes"))
+    box.pack_start(nb, True, True, 0)
+
+    def selected():
+        items = view.get_selected_items()
+        return find(store[items[0]][2]) if items else None
+
+    def on_select(*_):
+        t = selected()
+        desc.set_text(t["description"] if t else "")
+
+    view.connect("selection-changed", on_select)
+    cur = current()
+    for i, t in enumerate(all_themes):
+        if t["name"] == cur:
+            view.select_path(Gtk.TreePath(i))
+
+    def do_apply(*_):
+        t = selected()
+        if t:
+            apply(t, use_wall.get_active(), use_wine.get_active())
+
+    buttons = Gtk.Box(spacing=6)
+    for text, cb in (("Apply", do_apply), ("OK", lambda *_: (do_apply(), win.destroy())),
+                     ("Cancel", lambda *_: win.destroy())):
+        b = Gtk.Button(label=text)
+        b.connect("clicked", cb)
+        buttons.pack_end(b, False, False, 0)
+    box.pack_start(buttons, False, False, 0)
+    win.add(box)
+    win.connect("destroy", Gtk.main_quit)
+    win.show_all()
+    Gtk.main()
+
+
+def main(argv):
+    if "--list" in argv:
+        for t in themes():
+            print(f"{t['name']:18} {t['label']:22} {t['description']}")
+        return 0
+    if "--current" in argv:
+        print(current())
+        return 0
+    if "--apply" in argv:
+        i = argv.index("--apply")
+        if i + 1 >= len(argv):
+            print(__doc__.strip(), file=sys.stderr)
+            return 2
+        apply(find(argv[i + 1]), wallpaper="--keep-wallpaper" not in argv)
+        return 0
+    if "--help" in argv or "-h" in argv:
+        print(__doc__.strip())
+        return 0
+    picker()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

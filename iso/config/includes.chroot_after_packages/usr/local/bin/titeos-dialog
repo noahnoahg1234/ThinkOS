@@ -1,0 +1,177 @@
+#!/usr/bin/python3 -I
+"""titeos-dialog: themed GTK 3 dialogs with zenity-compatible options.
+
+Debian 13's zenity is a GTK 4 / libadwaita program, so it ignores the TiteOS
+desktop themes. TiteOS's own scripts call this instead. Supported:
+
+  --info | --error | --question     --text=TEXT  --ok-label=  --cancel-label=
+  --progress [--pulsate] [--auto-close] [--no-cancel]   (reads "# text" / percent lines on stdin)
+  --list --checklist --column=NAME... [--hide-column=N] [--print-column=N] [--separator=S] ROWS...
+  --file-selection [--directory] [--filename=PATH] [--file-filter="Name | *.a *.b"]
+  --title=TITLE  --width=N  --height=N
+
+Exit status: 0 = OK/Yes, 1 = Cancel/No/closed, as with zenity.
+"""
+import sys
+import threading
+
+import gi
+
+gi.require_version("Gtk", "3.0")
+from gi.repository import GLib, Gtk  # noqa: E402
+
+
+def parse(argv):
+    opts, rows, columns = {}, [], []
+    for a in argv:
+        if a.startswith("--"):
+            key, _, val = a[2:].partition("=")
+            if key == "column":
+                columns.append(val)
+            else:
+                opts[key] = val if _ else True
+        else:
+            rows.append(a)
+    return opts, rows, columns
+
+
+def message(opts, kind):
+    mtype = {"info": Gtk.MessageType.INFO, "error": Gtk.MessageType.ERROR,
+             "question": Gtk.MessageType.QUESTION}[kind]
+    d = Gtk.MessageDialog(message_type=mtype, buttons=Gtk.ButtonsType.NONE, text=opts.get("text", ""))
+    d.set_title(opts.get("title", ""))
+    if kind == "question":
+        d.add_button(opts.get("cancel-label", "No"), Gtk.ResponseType.CANCEL)
+        d.add_button(opts.get("ok-label", "Yes"), Gtk.ResponseType.OK)
+    else:
+        d.add_button(opts.get("ok-label", "OK"), Gtk.ResponseType.OK)
+    d.set_default_response(Gtk.ResponseType.OK)
+    if opts.get("width"):
+        d.set_default_size(int(opts["width"]), -1)
+    ok = d.run() == Gtk.ResponseType.OK
+    d.destroy()
+    return 0 if ok else 1
+
+
+def progress(opts):
+    win = Gtk.Window(title=opts.get("title", ""))
+    win.set_default_size(int(opts.get("width", 400)), -1)
+    win.set_position(Gtk.WindowPosition.CENTER)
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, margin=14)
+    label = Gtk.Label(label=opts.get("text", ""), xalign=0, wrap=True)
+    bar = Gtk.ProgressBar()
+    box.pack_start(label, False, False, 0)
+    box.pack_start(bar, False, False, 0)
+    result = {"rc": 0}
+    if not opts.get("no-cancel"):
+        b = Gtk.Button(label="Cancel")
+        b.connect("clicked", lambda *_: (result.__setitem__("rc", 1), Gtk.main_quit()))
+        row = Gtk.Box()
+        row.pack_end(b, False, False, 0)
+        box.pack_start(row, False, False, 0)
+    win.add(box)
+    win.connect("delete-event", lambda *_: True if opts.get("no-cancel") else Gtk.main_quit())
+    win.show_all()
+    if opts.get("pulsate"):
+        GLib.timeout_add(120, lambda: (bar.pulse(), True)[1])
+
+    def handle(line):
+        line = line.rstrip("\n")
+        if line.startswith("#"):
+            label.set_text(line[1:].strip())
+        else:
+            try:
+                bar.set_fraction(max(0.0, min(1.0, float(line) / 100)))
+            except ValueError:
+                pass
+        return False
+
+    def reader():
+        for line in sys.stdin:
+            GLib.idle_add(handle, line)
+        GLib.idle_add(Gtk.main_quit) if opts.get("auto-close") or opts.get("pulsate") else None
+
+    threading.Thread(target=reader, daemon=True).start()
+    Gtk.main()
+    return result["rc"]
+
+
+def checklist(opts, rows, columns):
+    ncol = len(columns)
+    if ncol < 2:
+        return 1
+    hide = int(opts.get("hide-column", 0) or 0)
+    printc = int(opts.get("print-column", 2) or 2)
+    sep = opts.get("separator", "|")
+    store = Gtk.ListStore(bool, *([str] * (ncol - 1)))
+    for i in range(0, len(rows) - ncol + 1, ncol):
+        r = rows[i:i + ncol]
+        store.append([r[0].upper() == "TRUE"] + r[1:])
+    view = Gtk.TreeView(model=store)
+    toggle = Gtk.CellRendererToggle()
+    def flip(_cell, path):
+        store[path][0] = not store[path][0]
+
+    toggle.connect("toggled", flip)
+    view.append_column(Gtk.TreeViewColumn(columns[0], toggle, active=0))
+    for i, name in enumerate(columns[1:], start=1):
+        col = Gtk.TreeViewColumn(name, Gtk.CellRendererText(), text=i)
+        col.set_visible(i + 1 != hide)
+        view.append_column(col)
+    d = Gtk.Dialog(title=opts.get("title", ""))
+    d.add_buttons("Cancel", Gtk.ResponseType.CANCEL, "OK", Gtk.ResponseType.OK)
+    d.set_default_size(int(opts.get("width", 500)), int(opts.get("height", 400)))
+    area = d.get_content_area()
+    if opts.get("text"):
+        area.pack_start(Gtk.Label(label=opts["text"], xalign=0, wrap=True, margin=8), False, False, 0)
+    sw = Gtk.ScrolledWindow(vexpand=True)
+    sw.add(view)
+    area.pack_start(sw, True, True, 0)
+    d.show_all()
+    ok = d.run() == Gtk.ResponseType.OK
+    chosen = [row[printc - 1] for row in store if row[0]]
+    d.destroy()
+    if ok:
+        print(sep.join(str(c) for c in chosen))
+    return 0 if ok else 1
+
+
+def file_selection(opts):
+    action = Gtk.FileChooserAction.SELECT_FOLDER if opts.get("directory") else Gtk.FileChooserAction.OPEN
+    d = Gtk.FileChooserDialog(title=opts.get("title", ""), action=action)
+    d.add_buttons("Cancel", Gtk.ResponseType.CANCEL, "Open", Gtk.ResponseType.OK)
+    if opts.get("filename"):
+        d.set_current_folder(opts["filename"]) if opts["filename"].endswith("/") else d.set_filename(opts["filename"])
+    if opts.get("file-filter"):
+        name, _, pats = opts["file-filter"].partition("|")
+        f = Gtk.FileFilter()
+        f.set_name(name.strip())
+        for p in pats.split():
+            f.add_pattern(p)
+        d.add_filter(f)
+    ok = d.run() == Gtk.ResponseType.OK
+    path = d.get_filename()
+    d.destroy()
+    if ok and path:
+        print(path)
+        return 0
+    return 1
+
+
+def main(argv):
+    opts, rows, columns = parse(argv)
+    for kind in ("info", "error", "question"):
+        if opts.get(kind):
+            return message(opts, kind)
+    if opts.get("progress"):
+        return progress(opts)
+    if opts.get("list"):
+        return checklist(opts, rows, columns)
+    if opts.get("file-selection"):
+        return file_selection(opts)
+    print(__doc__.strip(), file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

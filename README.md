@@ -10,6 +10,20 @@ with no virtual machine.
   blue, and a bottom taskbar with a **Start** button, Quick Launch (Show Desktop,
   browser, files, Command Prompt), task buttons and a sunken clock. Desktop icons are
   double-click: "My Computer", "My Documents", "Recycle Bin".
+- **Windows-style themes** (Start → *Themes*): pick a look per Windows era. Window
+  frames, controls, taskbar, Start button, fonts, wallpaper *and* the colours inside
+  Windows programs all change together:
+
+  | Theme | Style |
+  |-------|-------|
+  | TiteOS Classic | ReactOS / Windows 2000: silver bevels, navy-to-blue gradient captions (default) |
+  | Classic Teal | Windows 95: solid navy captions, teal desktop |
+  | High Contrast Black | white on black for low vision |
+  | Blue (XP style) | rounded glossy blue captions, beige controls, blue taskbar, green Start button |
+  | Flat (10/11 style) | flat white captions, accent blue, dark taskbar |
+
+  Original artwork, drawn by `tools/gen_theme.py`; no Microsoft theme files are used.
+  `titeos-themes --apply TiteBlue` switches themes from a terminal.
 - **C:\\-style folders at the top of the disk:**
 
   | Folder                 | What's in it | Windows programs see it as |
@@ -111,7 +125,9 @@ GitHub Actions builds the ISO on every push to `main` and uploads it as a workfl
 ```
 build.sh                    build wrapper (Docker or native live-build)
 Dockerfile.build            Debian 13 + live-build build environment
-tools/gen_theme.py          draws the window-frame pieces, buttons, wallpaper and logo
+tools/gen_theme.py          draws every theme: window frames, buttons, GTK styles, wallpapers,
+                            previews and Windows colours (edit THEMES to add one)
+tools/gtk-base.css          the GTK stylesheet shared by all themes
 iso/auto/config             live-build options (trixie, amd64, hybrid ISO, boot options)
 iso/config/package-lists/   packages in the image
 iso/config/hooks/normal/    build-time scripts: Wine/DXVK + i386 packages, folder layout,
@@ -122,9 +138,11 @@ iso/config/includes.chroot_after_packages/   files copied into the image:
     usr/local/bin/titeos-run          runs a Windows program (Proton-style environment)
     usr/local/bin/titeos-winsys       per-user setup, components, import, Proton
     usr/local/bin/titeos-winsys-settings  the Windows Settings app (GTK)
+    usr/local/bin/titeos-themes        the theme picker (Display Properties)
+    usr/local/bin/titeos-dialog        themed GTK 3 dialogs (Debian 13's zenity is GTK 4)
     usr/local/lib/titeos/winsys-detect  reads a program's imports to find Microsoft runtimes
     usr/local/bin/titeos-firstlogin   per-user first-login setup
-    usr/share/themes/TiteClassic/     GTK 2/3 + xfwm4 classic theme
+    usr/share/themes/Tite*/            the five themes (GTK 2/3, xfwm4, wallpaper, preview, Windows colours)
     etc/skel/                          default desktop, taskbar and settings for new users
 ```
 

@@ -1,0 +1,57 @@
+[
+  {
+    "name": "TiteClassic",
+    "label": "TiteOS Classic",
+    "description": "ReactOS / Windows 2000 style: silver bevels, navy-to-blue captions.",
+    "font": "Tahoma 8",
+    "title_font": "Tahoma Bold 8",
+    "wallpaper": "/usr/share/themes/TiteClassic/titeos/wallpaper.svg",
+    "preview": "/usr/share/themes/TiteClassic/titeos/preview.svg",
+    "wine_colors": "/usr/share/themes/TiteClassic/titeos/wine-colors.reg",
+    "desktop": "#3a6ea5"
+  },
+  {
+    "name": "TiteNinetyFive",
+    "label": "Classic Teal",
+    "description": "Windows 95 style: solid navy captions on a teal desktop.",
+    "font": "Tahoma 8",
+    "title_font": "Tahoma Bold 8",
+    "wallpaper": "/usr/share/themes/TiteNinetyFive/titeos/wallpaper.svg",
+    "preview": "/usr/share/themes/TiteNinetyFive/titeos/preview.svg",
+    "wine_colors": "/usr/share/themes/TiteNinetyFive/titeos/wine-colors.reg",
+    "desktop": "#008080"
+  },
+  {
+    "name": "TiteHighContrast",
+    "label": "High Contrast Black",
+    "description": "Large-contrast colours for low vision: white on black.",
+    "font": "Tahoma 9",
+    "title_font": "Tahoma Bold 9",
+    "wallpaper": "/usr/share/themes/TiteHighContrast/titeos/wallpaper.svg",
+    "preview": "/usr/share/themes/TiteHighContrast/titeos/preview.svg",
+    "wine_colors": "/usr/share/themes/TiteHighContrast/titeos/wine-colors.reg",
+    "desktop": "#000000"
+  },
+  {
+    "name": "TiteBlue",
+    "label": "Blue (XP style)",
+    "description": "Windows XP style: rounded glossy blue captions and a green Start button.",
+    "font": "DejaVu Sans 9",
+    "title_font": "DejaVu Sans Bold 10",
+    "wallpaper": "/usr/share/themes/TiteBlue/titeos/wallpaper.svg",
+    "preview": "/usr/share/themes/TiteBlue/titeos/preview.svg",
+    "wine_colors": "/usr/share/themes/TiteBlue/titeos/wine-colors.reg",
+    "desktop": "#3a6ea5"
+  },
+  {
+    "name": "TiteFlat",
+    "label": "Flat (10/11 style)",
+    "description": "Windows 10/11 style: flat white captions, a dark taskbar, accent blue.",
+    "font": "DejaVu Sans 9",
+    "title_font": "DejaVu Sans 9",
+    "wallpaper": "/usr/share/themes/TiteFlat/titeos/wallpaper.svg",
+    "preview": "/usr/share/themes/TiteFlat/titeos/preview.svg",
+    "wine_colors": "/usr/share/themes/TiteFlat/titeos/wine-colors.reg",
+    "desktop": "#0b3a6e"
+  }
+]

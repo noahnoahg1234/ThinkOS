@@ -16,7 +16,7 @@ jobs:
           python3 tools/gen_theme.py
           git diff --exit-code
       - name: Check Python tools
-        run: python3 -m py_compile tools/gen_theme.py iso/config/includes.chroot_after_packages/usr/local/lib/titeos/winsys-detect iso/config/includes.chroot_after_packages/usr/local/bin/titeos-winsys-settings
+        run: python3 -m py_compile tools/gen_theme.py iso/config/includes.chroot_after_packages/usr/local/lib/titeos/winsys-detect iso/config/includes.chroot_after_packages/usr/local/bin/titeos-winsys-settings iso/config/includes.chroot_after_packages/usr/local/bin/titeos-themes iso/config/includes.chroot_after_packages/usr/local/bin/titeos-dialog
       - name: Shellcheck
         run: |
           shellcheck build.sh iso/auto/* iso/config/hooks/normal/* \

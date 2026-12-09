@@ -1,0 +1,6 @@
+/* XPM */
+static char * bottom_left_inactive[] = {
+"16 1 1 1",
+". c #aaaaaa",
+"................"
+};

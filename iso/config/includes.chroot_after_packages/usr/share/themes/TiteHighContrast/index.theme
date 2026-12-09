@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=X-GNOME-Metatheme
+Name=High Contrast Black
+Comment=Large-contrast colours for low vision: white on black.
+Encoding=UTF-8
+
+[X-GNOME-Metatheme]
+GtkTheme=TiteHighContrast
+MetacityTheme=TiteHighContrast
+IconTheme=Chicago95
+CursorTheme=default
+ButtonLayout=menu:minimize,maximize,close

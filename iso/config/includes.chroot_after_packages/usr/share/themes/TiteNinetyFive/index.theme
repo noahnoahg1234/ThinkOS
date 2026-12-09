@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=X-GNOME-Metatheme
+Name=Classic Teal
+Comment=Windows 95 style: solid navy captions on a teal desktop.
+Encoding=UTF-8
+
+[X-GNOME-Metatheme]
+GtkTheme=TiteNinetyFive
+MetacityTheme=TiteNinetyFive
+IconTheme=Chicago95
+CursorTheme=default
+ButtonLayout=menu:minimize,maximize,close

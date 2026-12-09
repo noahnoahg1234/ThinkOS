@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Themes
+GenericName=Display Properties
+Comment=Choose a Windows 95, 2000, XP or 10/11 style theme
+Exec=titeos-themes
+Icon=preferences-desktop-theme
+Terminal=false
+Categories=Settings;DesktopSettings;
+Keywords=theme;appearance;windows;classic;xp;style;

@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080">
+  <!-- TiteOS wallpaper for the TiteOS Classic theme. Original artwork. -->
+  <defs>
+    <linearGradient id="desk" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4a7fb8"/>
+      <stop offset="0.55" stop-color="#3a6ea5"/>
+      <stop offset="1" stop-color="#1d4677"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.42" r="0.55">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.14"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="ray" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0"/>
+      <stop offset="0.5" stop-color="#ffffff" stop-opacity="0.06"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="1920" height="1080" fill="url(#desk)"/>
+  <rect width="1920" height="1080" fill="url(#glow)"/>
+  <g fill="url(#ray)">
+    <polygon points="960,420 -200,0 300,0"/><polygon points="960,420 700,0 1220,0"/>
+    <polygon points="960,420 1620,0 2120,0"/><polygon points="960,420 2120,700 2120,1080"/>
+    <polygon points="960,420 -200,700 -200,1080"/>
+  </g>
+  <g transform="translate(872 300) scale(2.75)">
+      <!-- TiteOS logo: a thought bubble with a spark. Original artwork. -->
+      <defs>
+        <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#3a7bd5"/>
+          <stop offset="1" stop-color="#0a246a"/>
+        </linearGradient>
+      </defs>
+      <circle cx="10" cy="56" r="4" fill="url(#g)" stroke="#fff" stroke-width="1.5"/>
+      <circle cx="18" cy="47" r="6" fill="url(#g)" stroke="#fff" stroke-width="1.5"/>
+      <ellipse cx="38" cy="26" rx="23" ry="19" fill="url(#g)" stroke="#fff" stroke-width="2.5"/>
+      <path d="M38 12 L41 23 L52 26 L41 29 L38 40 L35 29 L24 26 L35 23 Z" fill="#ffd23f"/>
+  </g>
+  <text x="960" y="530" font-family="Tahoma, DejaVu Sans, sans-serif" font-size="58"
+        font-weight="bold" fill="#ffffff" text-anchor="middle">TiteOS</text>
+</svg>

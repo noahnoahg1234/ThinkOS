@@ -17,7 +17,7 @@ else
     echo "titeos: WARNING: could not fetch Chicago95 icons, using elementary-xfce" >&2
     for f in /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xsettings.xml \
              /etc/lightdm/lightdm-gtk-greeter.conf.d/50-titeos.conf \
-             /usr/share/themes/TiteClassic/index.theme; do
+             /usr/share/themes/Tite*/index.theme; do
         sed -i 's/Chicago95/elementary-Xfce/' "$f"
     done
 fi
