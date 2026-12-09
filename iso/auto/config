@@ -11,7 +11,7 @@ lb config noauto \
     --binary-images iso-hybrid \
     --bootloaders "syslinux,grub-efi" \
     --debian-installer none \
-    --firmware-chroot true \
+    --firmware-chroot false \
     --iso-application "ThinkOS" \
     --iso-publisher "ThinkOS project" \
     --iso-volume "ThinkOS" \

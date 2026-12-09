@@ -2,8 +2,25 @@
 user-setup
 sudo
 systemd-timesyncd
+# hardware firmware, listed explicitly: lb's automatic firmware selection also pulls
+# *-installer packages that download firmware during installation
 firmware-linux-free
 firmware-misc-nonfree
+firmware-amd-graphics
+firmware-intel-graphics
+firmware-nvidia-graphics
+firmware-realtek
+firmware-iwlwifi
+firmware-atheros
+firmware-brcm80211
+firmware-mediatek
+firmware-libertas
+firmware-bnx2
+firmware-bnx2x
+firmware-sof-signed
+firmware-intel-sound
+firmware-cirrus
+bluez-firmware
 intel-microcode
 amd64-microcode
 

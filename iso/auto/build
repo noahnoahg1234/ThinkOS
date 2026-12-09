@@ -1,3 +1,6 @@
 #!/bin/sh
 set -e
-lb build noauto "${@}" 2>&1 | tee build.log
+# keep lb's exit status: a plain "| tee" would hide a failed build
+{ lb build noauto "${@}" 2>&1; echo $? > .build-rc; } | tee build.log
+rc=$(cat .build-rc); rm -f .build-rc
+exit "$rc"
