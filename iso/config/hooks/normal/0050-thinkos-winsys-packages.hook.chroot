@@ -15,7 +15,7 @@ apt-get install -y --no-install-recommends \
     libvkd3d1 libvkd3d1:i386 \
     mesa-vulkan-drivers mesa-vulkan-drivers:i386 \
     libvulkan1 libvulkan1:i386 libgl1-mesa-dri:i386 libglx-mesa0:i386 \
-    gamemode libgamemode0:i386 mangohud \
+    gamemode libgamemode0:i386 libgamemodeauto0:i386 mangohud \
     winetricks cabextract p7zip-full unzip zstd wimtools ntfs-3g acl xvfb xauth
 
 # Microsoft's core web fonts (Arial, Times New Roman, Verdana ...). The package

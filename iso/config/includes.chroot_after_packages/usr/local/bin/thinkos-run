@@ -31,7 +31,7 @@ while [ $# -gt 0 ]; do
 done
 [ $# -ge 1 ] || { sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 
-gui() { [ ! -t 0 ] && [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] && command -v zenity >/dev/null; }
+gui() { [ -z "${THINKOS_NOGUI:-}" ] && [ ! -t 0 ] && [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] && command -v zenity >/dev/null; }
 die() { if gui; then zenity --error --title="Windows Subsystem" --width=460 --text="$*" 2>/dev/null; else printf 'thinkos-run: %s\n' "$*" >&2; fi; exit 1; }
 mkdir -p "$CACHE"
 
@@ -104,6 +104,10 @@ Install them now? They are downloaded from Microsoft."
                --ok-label="Install" --cancel-label="Run without" 2>/dev/null || { touch "$stamp"; return 0; }
     elif [ -t 0 ]; then
         printf '%s [Y/n] ' "$msg"; read -r a; [ "${a,,}" = n ] && { touch "$stamp"; return 0; }
+    elif [ "${THINKOS_AUTO_COMPONENTS:-0}" != 1 ]; then
+        # nobody to ask: say what is missing and run anyway
+        printf '%s\n(not installing: no one to ask; set THINKOS_AUTO_COMPONENTS=1)\n' "$msg" >&2
+        return 0
     fi
     thinkos-winsys install "${missing[@]}" && touch "$stamp"
 }

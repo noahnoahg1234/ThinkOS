@@ -20,6 +20,7 @@ export WINEDEBUG="${WINEDEBUG:--all}"
 WIN=/Windows
 STATE="$WIN/.thinkos"
 CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/thinkos"
+mkdir -p "$CACHE"
 
 # DLLs genuinely taken from Windows that work well on top of Wine.
 # Core system DLLs (kernel32, ntdll, user32 ...) must stay Wine's.
@@ -29,7 +30,7 @@ msxml6 riched20 msftedit mfc42 mfc42u gdiplus"
 IMPORT_SUPPORT="msxml6r"
 
 # ---------------------------------------------------------------- UI helpers
-gui() { [ ! -t 0 ] && [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] && command -v zenity >/dev/null; }
+gui() { [ -z "${THINKOS_NOGUI:-}" ] && [ ! -t 0 ] && [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] && command -v zenity >/dev/null; }
 say() { if gui; then zenity --info --title="Windows Subsystem" --width=460 --text="$*" 2>/dev/null; else printf '%s\n' "$*"; fi; }
 die() { if gui; then zenity --error --title="Windows Subsystem" --width=460 --text="$*" 2>/dev/null; else printf 'thinkos-winsys: %s\n' "$*" >&2; fi; exit 1; }
 

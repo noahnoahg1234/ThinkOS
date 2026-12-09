@@ -3,7 +3,7 @@
 A Linux operating system with a classic desktop that **runs Windows programs directly**,
 with no virtual machine.
 
-![ThinkOS desktop: Start menu, classic taskbar, and My Computer showing Linux, Program Files, Users and Windows](docs/screenshot.png)
+![ThinkOS desktop: My Computer showing Linux, Program Files, Program Files (x86), Users and Windows](docs/screenshot.png)
 
 - **Classic look:** silver 3D bevels, navy title bars, a bottom taskbar with a
   **Start** button, a clock in a sunken tray, double-click desktop icons
@@ -22,6 +22,8 @@ with no virtual machine.
   A `/.hidden` file hides them in file managers that read it.
 - **ThinkOS Windows Subsystem:** double-click a `.exe` or `.msi` and it runs as a normal
   window. Details below.
+
+![Windows Notepad running on ThinkOS next to the Start menu's Windows entries](docs/windows-subsystem.png)
 
 Based on Debian 13 "trixie" with XFCE, built with `live-build` as a bootable live ISO
 that includes an installer (Calamares).
