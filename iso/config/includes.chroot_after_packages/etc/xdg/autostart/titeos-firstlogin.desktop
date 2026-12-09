@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=TiteOS first login
+Exec=/usr/local/bin/titeos-firstlogin
+NoDisplay=true
+OnlyShowIn=XFCE;
+X-XFCE-Autostart-Override=true

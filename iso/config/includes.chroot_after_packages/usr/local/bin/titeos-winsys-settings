@@ -1,0 +1,816 @@
+#!/usr/bin/python3 -I
+"""TiteOS Windows Settings: every setting of the Windows Subsystem in one place.
+
+Registry settings are written into the user's Windows registry (Wine prefix)
+with regedit. Environment settings (DXVK, VKD3D, MangoHud, GameMode ...) are
+written to ~/.config/titeos/winsys.conf, which titeos-run reads before it
+starts a program.
+"""
+import json
+import os
+import re
+import shlex
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+import gi
+
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gtk  # noqa: E402
+
+HOME = Path.home()
+PREFIX = Path(os.environ.get("TITEOS_WINEPREFIX", HOME / ".local/share/titeos/winsys"))
+CONF_DIR = Path(os.environ.get("XDG_CONFIG_HOME", HOME / ".config")) / "titeos"
+STATE = CONF_DIR / "winsys-settings.json"
+ENV_CONF = CONF_DIR / "winsys.conf"
+NATIVE_LIST = Path("/Windows/.titeos/native-dlls")
+
+DXVK_DLLS = ["d3d8", "d3d9", "d3d10core", "d3d11", "dxgi"]
+VKD3D_DLLS = ["d3d12", "d3d12core"]
+
+WINDOWS_VERSIONS = [
+    ("win11", "Windows 11"), ("win10", "Windows 10"), ("win81", "Windows 8.1"),
+    ("win8", "Windows 8"), ("win7", "Windows 7"), ("win2008r2", "Windows Server 2008 R2"),
+    ("vista", "Windows Vista"), ("win2003", "Windows Server 2003"),
+    ("winxp64", "Windows XP 64-bit"), ("winxp", "Windows XP"), ("win2k", "Windows 2000"),
+    ("winme", "Windows ME"), ("win98", "Windows 98"), ("win95", "Windows 95"),
+]
+
+DEFAULTS = {
+    # General
+    "version": "win10",
+    "components": True,
+    "menubuilder": True,
+    "crash_dialog": False,
+    "default_runner": "wine",
+    # Graphics
+    "d3d_backend": "dxvk",        # dxvk | wined3d-gl | wined3d-vk
+    "d3d12_backend": "vkd3d-proton",
+    "csmt": True,
+    "vram": "auto",
+    "offscreen": "fbo",
+    "strict_shader_math": False,
+    "vsync": "app",               # app | off | on
+    "fps_limit": 0,
+    "anisotropy": "app",          # app | 2 | 4 | 8 | 16
+    "max_frame_latency": "app",   # app | 1 | 2 | 3
+    "vendor": "real",             # real | nvidia | amd | intel
+    "hdr": False,
+    "dxvk_async_compile": True,
+    # Gaming
+    "gamemode": True,
+    "mangohud": False,
+    "dxvk_hud": "off",
+    "laa": True,
+    "cpu_limit": 0,
+    "audio_latency": 60,
+    "grab_fullscreen": False,
+    "mouse_warp": "enable",
+    # Desktop
+    "virtual_desktop": False,
+    "desktop_size": "1280x720",
+    "dpi": 96,
+    "decorated": True,
+    "managed": True,
+    "use_take_focus": True,
+    "theme": "classic",
+    "font_smoothing": "grayscale",
+    # Audio & input
+    "audio_driver": "pulse",
+    "graphics_driver": "x11",
+    # Advanced
+    "debug": "off",
+    "log_files": False,
+    # Per program: {"game.exe": {"version": "win7", "wined3d": false, "virtual_desktop": false}}
+    "apps": {},
+}
+
+
+# ---------------------------------------------------------------- storage
+def load_state():
+    st = json.loads(json.dumps(DEFAULTS))  # deep copy
+    try:
+        st.update(json.loads(STATE.read_text()))
+    except (OSError, ValueError):
+        pass
+    return st
+
+
+def save_state(st):
+    CONF_DIR.mkdir(parents=True, exist_ok=True)
+    STATE.write_text(json.dumps(st, indent=2, sort_keys=True))
+
+
+def reg_section(name, path=PREFIX / "user.reg"):
+    """Values of one key in a Wine .reg file: {name: value}."""
+    out, inside = {}, False
+    key = "[" + name.replace("\\", "\\\\") + "]"
+    try:
+        lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return out
+    for line in lines:
+        if line.startswith("["):
+            inside = line.split("]")[0] + "]" == key
+            continue
+        if inside:
+            m = re.match(r'^"((?:[^"\\]|\\.)*)"="((?:[^"\\]|\\.)*)"', line)
+            if m:
+                out[m.group(1).replace("\\\\", "\\")] = m.group(2).replace("\\\\", "\\")
+    return out
+
+
+def wine_env():
+    env = dict(os.environ, WINEPREFIX=str(PREFIX), WINEDEBUG="-all")
+    return env
+
+
+def ensure_prefix():
+    if not (PREFIX / "system.reg").exists():
+        subprocess.run(["titeos-winsys", "init"], check=False)
+
+
+def q(s):
+    return '"' + str(s).replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+def dword(n):
+    return f"dword:{int(n):08x}"
+
+
+# ---------------------------------------------------------------- apply
+def build_reg(st):
+    """Registry for the state. Returns the text of a .reg file."""
+    hkcu = "HKEY_CURRENT_USER"
+    keys = {}
+
+    def put(key, name, value):
+        keys.setdefault(key, []).append(f"{q(name)}={value}")
+
+    def delete(key, name):
+        keys.setdefault(key, []).append(f"{q(name)}=-")
+
+    put(rf"{hkcu}\Software\Wine", "Version", q(st["version"]))
+
+    # Direct3D 8-11 and 12 backends
+    ov = rf"{hkcu}\Software\Wine\DllOverrides"
+    for dll in DXVK_DLLS:
+        put(ov, dll, q("native,builtin" if st["d3d_backend"] == "dxvk" else "builtin"))
+    vkd3d_proton = NATIVE_LIST.exists() and "d3d12" in NATIVE_LIST.read_text().split()
+    for dll in VKD3D_DLLS:
+        if vkd3d_proton and st["d3d12_backend"] == "vkd3d-proton":
+            put(ov, dll, q("native,builtin"))
+        else:
+            put(ov, dll, q("builtin"))
+    if st["menubuilder"]:
+        delete(ov, "winemenubuilder.exe")
+    else:
+        put(ov, "winemenubuilder.exe", q(""))
+
+    d3d = rf"{hkcu}\Software\Wine\Direct3D"
+    put(d3d, "renderer", q("vulkan" if st["d3d_backend"] == "wined3d-vk" else "gl"))
+    put(d3d, "csmt", dword(1 if st["csmt"] else 0))
+    if st["vram"] == "auto":
+        delete(d3d, "VideoMemorySize")
+    else:
+        put(d3d, "VideoMemorySize", q(st["vram"]))
+    put(d3d, "OffscreenRenderingMode", q(st["offscreen"]))
+    put(d3d, "strict_shader_math", dword(1 if st["strict_shader_math"] else 0))
+
+    x11 = rf"{hkcu}\Software\Wine\X11 Driver"
+    put(x11, "Decorated", q("Y" if st["decorated"] else "N"))
+    put(x11, "Managed", q("Y" if st["managed"] else "N"))
+    put(x11, "GrabFullscreen", q("Y" if st["grab_fullscreen"] else "N"))
+    put(x11, "UseTakeFocus", q("Y" if st["use_take_focus"] else "N"))
+
+    put(rf"{hkcu}\Software\Wine\DirectInput", "MouseWarpOverride", q(st["mouse_warp"]))
+
+    drivers = rf"{hkcu}\Software\Wine\Drivers"
+    put(drivers, "Audio", q(st["audio_driver"]))
+    put(drivers, "Graphics", q("x11,wayland" if st["graphics_driver"] == "wayland" else "x11"))
+
+    explorer = rf"{hkcu}\Software\Wine\Explorer"
+    if st["virtual_desktop"]:
+        put(explorer, "Desktop", q("Default"))
+        put(explorer + r"\Desktops", "Default", q(st["desktop_size"]))
+    else:
+        delete(explorer, "Desktop")
+
+    desk = rf"{hkcu}\Control Panel\Desktop"
+    put(desk, "LogPixels", dword(st["dpi"]))
+    fs = st["font_smoothing"]
+    put(desk, "FontSmoothing", q("0" if fs == "off" else "2"))
+    put(desk, "FontSmoothingType", dword(2 if fs in ("rgb", "bgr") else 1))
+    put(desk, "FontSmoothingOrientation", dword(0 if fs == "bgr" else 1))
+    put(desk, "FontSmoothingGamma", dword(0x578))
+
+    tm = rf"{hkcu}\Software\Microsoft\Windows\CurrentVersion\ThemeManager"
+    if st["theme"] == "light":
+        put(tm, "ThemeActive", q("1"))
+        put(tm, "DllName", q(r"C:\windows\resources\themes\light\light.msstyles"))
+        put(tm, "ColorName", q("Blue"))
+        put(tm, "SizeName", q("NormalSize"))
+    else:
+        put(tm, "ThemeActive", q("0"))
+
+    put(rf"{hkcu}\Software\Wine\WineDbg", "ShowCrashDialog", dword(1 if st["crash_dialog"] else 0))
+
+    # per-program settings
+    for exe, a in st["apps"].items():
+        base = rf"{hkcu}\Software\Wine\AppDefaults\{exe}"
+        if a.get("version"):
+            put(base, "Version", q(a["version"]))
+        else:
+            delete(base, "Version")
+        for dll in DXVK_DLLS:
+            if a.get("wined3d"):
+                put(base + r"\DllOverrides", dll, q("builtin"))
+            else:
+                delete(base + r"\DllOverrides", dll)
+        if a.get("virtual_desktop"):
+            put(base + r"\Explorer", "Desktop", q(exe))
+            put(rf"{hkcu}\Software\Wine\Explorer\Desktops", exe, q(a.get("desktop_size", st["desktop_size"])))
+        else:
+            delete(base + r"\Explorer", "Desktop")
+
+    text = "Windows Registry Editor Version 5.00\r\n"
+    for key, vals in keys.items():
+        text += f"\r\n[{key}]\r\n" + "".join(v + "\r\n" for v in vals)
+    return text
+
+
+def build_env(st):
+    """Shell assignments for titeos-run."""
+    env = {
+        "TITEOS_COMPONENTS": "1" if st["components"] else "0",
+        "TITEOS_GAMEMODE": "1" if st["gamemode"] else "0",
+        "TITEOS_MANGOHUD": "1" if st["mangohud"] else "0",
+        "TITEOS_DEFAULT_RUNNER": st["default_runner"],
+        "TITEOS_LOG": "1" if st["log_files"] else "0",
+        "WINE_LARGE_ADDRESS_AWARE": "1" if st["laa"] else "0",
+        "PULSE_LATENCY_MSEC": str(st["audio_latency"]),
+        "WINEDEBUG": {"off": "-all", "errors": "err+all,fixme-all",
+                      "warnings": "err+all,warn+all,fixme-all", "full": "+all"}[st["debug"]],
+    }
+    if st["dxvk_hud"] != "off":
+        env["DXVK_HUD"] = {"fps": "fps", "frametimes": "fps,frametimes",
+                           "gpu": "fps,frametimes,gpuload,memory",
+                           "full": "full"}[st["dxvk_hud"]]
+    if st["fps_limit"]:
+        env["DXVK_FRAME_RATE"] = env["VKD3D_FRAME_RATE"] = str(st["fps_limit"])
+    if st["hdr"]:
+        env["DXVK_HDR"] = "1"
+    if st["cpu_limit"]:
+        n = int(st["cpu_limit"])
+        env["WINE_CPU_TOPOLOGY"] = f"{n}:" + ",".join(str(i) for i in range(n))
+    cfg = []
+    if st["vsync"] != "app":
+        on = 1 if st["vsync"] == "on" else 0
+        cfg += [f"dxgi.syncInterval = {on}", f"d3d9.presentInterval = {on}"]
+    if st["anisotropy"] != "app":
+        cfg += [f"d3d11.samplerAnisotropy = {st['anisotropy']}",
+                f"d3d9.samplerAnisotropy = {st['anisotropy']}"]
+    if st["max_frame_latency"] != "app":
+        cfg += [f"dxgi.maxFrameLatency = {st['max_frame_latency']}",
+                f"d3d9.maxFrameLatency = {st['max_frame_latency']}"]
+    vendor = {"nvidia": "10de", "amd": "1002", "intel": "8086"}.get(st["vendor"])
+    if vendor:
+        cfg += [f"dxgi.customVendorId = {vendor}", f"d3d9.customVendorId = {vendor}"]
+    if not st["dxvk_async_compile"]:
+        cfg += ["dxvk.enableGraphicsPipelineLibrary = False"]
+    if cfg:
+        env["DXVK_CONFIG"] = "; ".join(cfg)
+    lines = ["# Written by TiteOS Windows Settings; read by titeos-run."]
+    lines += [f"{k}={shlex.quote(v)}" for k, v in env.items()]
+    return "\n".join(lines) + "\n"
+
+
+def apply(st):
+    save_state(st)
+    ENV_CONF.write_text(build_env(st))
+    ensure_prefix()
+    with tempfile.NamedTemporaryFile("w", suffix=".reg", delete=False, encoding="utf-8") as f:
+        f.write(build_reg(st))
+        reg = f.name
+    try:
+        winpath = subprocess.run(["winepath", "-w", reg], env=wine_env(), capture_output=True,
+                                 text=True).stdout.strip() or reg
+        subprocess.run(["wine", "regedit", "/S", winpath], env=wine_env(), check=False,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        subprocess.run(["wineserver", "-w"], env=wine_env(), check=False)
+    finally:
+        os.unlink(reg)
+
+
+# ---------------------------------------------------------------- drives & DLLs
+def drives():
+    out = {}
+    dd = PREFIX / "dosdevices"
+    if dd.is_dir():
+        for p in sorted(dd.iterdir()):
+            if re.fullmatch(r"[a-y]:", p.name) and p.is_symlink():
+                out[p.name.upper()] = os.readlink(p)
+    return out
+
+
+def set_drive(letter, target):
+    link = PREFIX / "dosdevices" / letter.lower()
+    if link.is_symlink() or link.exists():
+        link.unlink()
+    if target:
+        link.symlink_to(target)
+
+
+def dll_overrides():
+    return reg_section(r"Software\Wine\DllOverrides")
+
+
+def set_dll_override(name, mode):
+    value = "-" if mode is None else q({"disabled": ""}.get(mode, mode))
+    text = ("Windows Registry Editor Version 5.00\r\n\r\n"
+            "[HKEY_CURRENT_USER\\Software\\Wine\\DllOverrides]\r\n" f"{q(name)}={value}\r\n")
+    with tempfile.NamedTemporaryFile("w", suffix=".reg", delete=False) as f:
+        f.write(text)
+    subprocess.run(["wine", "regedit", "/S", f.name], env=wine_env(), check=False,
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    subprocess.run(["wineserver", "-w"], env=wine_env(), check=False)
+    os.unlink(f.name)
+
+
+# ---------------------------------------------------------------- UI helpers
+class Form(Gtk.Grid):
+    """A two-column page of labelled settings."""
+
+    def __init__(self, st):
+        super().__init__(column_spacing=12, row_spacing=6, margin=12)
+        self.st, self.row = st, 0
+
+    def heading(self, text):
+        lab = Gtk.Label(xalign=0)
+        lab.set_markup(f"<b>{text}</b>")
+        lab.set_margin_top(6 if self.row else 0)
+        self.attach(lab, 0, self.row, 2, 1)
+        self.row += 1
+
+    def note(self, text):
+        lab = Gtk.Label(label=text, xalign=0, wrap=True, max_width_chars=70)
+        lab.get_style_context().add_class("dim-label")
+        self.attach(lab, 0, self.row, 2, 1)
+        self.row += 1
+
+    def check(self, key, text, tip=None):
+        w = Gtk.CheckButton(label=text, active=bool(self.st[key]))
+        w.connect("toggled", lambda b: self.st.__setitem__(key, b.get_active()))
+        if tip:
+            w.set_tooltip_text(tip)
+        self.attach(w, 0, self.row, 2, 1)
+        self.row += 1
+        return w
+
+    def combo(self, key, text, choices, tip=None):
+        lab = Gtk.Label(label=text, xalign=0)
+        w = Gtk.ComboBoxText()
+        for value, label in choices:
+            w.append(str(value), label)
+        w.set_active_id(str(self.st[key]))
+        conv = type(choices[0][0])
+        w.connect("changed", lambda c: self.st.__setitem__(key, conv(c.get_active_id())))
+        if tip:
+            w.set_tooltip_text(tip)
+            lab.set_tooltip_text(tip)
+        self.attach(lab, 0, self.row, 1, 1)
+        self.attach(w, 1, self.row, 1, 1)
+        self.row += 1
+        return w
+
+    def spin(self, key, text, lo, hi, step=1, tip=None, zero=None):
+        lab = Gtk.Label(label=text, xalign=0)
+        w = Gtk.SpinButton.new_with_range(lo, hi, step)
+        w.set_value(int(self.st[key]))
+        if zero:
+            w.connect("output", lambda s: (s.set_text(zero), True)[1] if s.get_value() == 0 else False)
+        w.connect("value-changed", lambda s: self.st.__setitem__(key, int(s.get_value())))
+        if tip:
+            w.set_tooltip_text(tip)
+            lab.set_tooltip_text(tip)
+        self.attach(lab, 0, self.row, 1, 1)
+        self.attach(w, 1, self.row, 1, 1)
+        self.row += 1
+        return w
+
+    def entry(self, key, text, tip=None):
+        lab = Gtk.Label(label=text, xalign=0)
+        w = Gtk.Entry(text=str(self.st[key]))
+        w.connect("changed", lambda e: self.st.__setitem__(key, e.get_text()))
+        if tip:
+            w.set_tooltip_text(tip)
+        self.attach(lab, 0, self.row, 1, 1)
+        self.attach(w, 1, self.row, 1, 1)
+        self.row += 1
+        return w
+
+    def button(self, text, cb):
+        w = Gtk.Button(label=text)
+        w.connect("clicked", lambda *_: cb())
+        self.attach(w, 0, self.row, 1, 1)
+        self.row += 1
+        return w
+
+
+def scrolled(widget):
+    sw = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
+    sw.add(widget)
+    return sw
+
+
+def run_bg(*cmd):
+    subprocess.Popen(list(cmd), env=wine_env())
+
+
+# ---------------------------------------------------------------- pages
+def page_general(st):
+    f = Form(st)
+    f.heading("Windows")
+    f.combo("version", "Windows version programs see", WINDOWS_VERSIONS,
+            "Some programs refuse to run on, or behave differently with, other Windows versions.")
+    f.combo("default_runner", "Run Windows programs with",
+            [("wine", "TiteOS Windows Subsystem"), ("proton", "Proton (GE-Proton, for games)")])
+    f.heading("Programs")
+    f.check("components", "Check for missing Microsoft runtimes before a program starts",
+            "Reads the program's imports and offers Visual C++, DirectX, .NET ... from Microsoft.")
+    f.check("menubuilder", "Add installed Windows programs to the Start menu")
+    f.check("crash_dialog", "Show a dialog when a Windows program crashes")
+    f.heading("Tools")
+    f.button("Windows Components…", lambda: run_bg("titeos-winsys", "components"))
+    f.button("Add or Remove Programs…", lambda: run_bg("wine", "uninstaller"))
+    return f
+
+
+def page_graphics(st):
+    f = Form(st)
+    f.heading("Direct3D")
+    f.combo("d3d_backend", "Direct3D 8, 9, 10, 11", [
+        ("dxvk", "DXVK, on Vulkan (fastest, like Proton)"),
+        ("wined3d-gl", "WineD3D, on OpenGL (most compatible with old GPUs)"),
+        ("wined3d-vk", "WineD3D, on Vulkan")])
+    f.combo("d3d12_backend", "Direct3D 12", [
+        ("vkd3d-proton", "VKD3D-Proton (like Proton), when installed"),
+        ("wine", "Wine's built-in vkd3d")])
+    f.combo("vsync", "Vertical sync", [("app", "Let the program decide"), ("off", "Always off"),
+                                         ("on", "Always on")])
+    f.spin("fps_limit", "Frame rate limit", 0, 1000, 5, "0 means no limit.", zero="No limit")
+    f.combo("anisotropy", "Anisotropic filtering", [("app", "Let the program decide"), ("2", "2x"),
+                                                     ("4", "4x"), ("8", "8x"), ("16", "16x")])
+    f.combo("max_frame_latency", "Maximum frame latency", [
+        ("app", "Let the program decide"), ("1", "1 frame (lowest input lag)"),
+        ("2", "2 frames"), ("3", "3 frames")])
+    f.combo("vendor", "Report the graphics card as", [
+        ("real", "The real graphics card"), ("nvidia", "NVIDIA"), ("amd", "AMD"),
+        ("intel", "Intel")], "Some games only start on a GPU brand they know.")
+    f.check("hdr", "Enable HDR output (DXVK)")
+    f.check("dxvk_async_compile", "Compile shaders in the background (less stutter)")
+    f.heading("WineD3D")
+    f.check("csmt", "Multi-threaded command stream (CSMT)")
+    f.combo("vram", "Video memory reported to programs", [
+        ("auto", "Detect"), ("512", "512 MB"), ("1024", "1 GB"), ("2048", "2 GB"),
+        ("4096", "4 GB"), ("8192", "8 GB"), ("16384", "16 GB")])
+    f.combo("offscreen", "Off-screen rendering", [("fbo", "Frame buffer objects"),
+                                                   ("backbuffer", "Back buffer")])
+    f.check("strict_shader_math", "Strict shader math (fixes some visual glitches, slower)")
+    return f
+
+
+def page_gaming(st):
+    f = Form(st)
+    f.heading("Performance")
+    f.check("gamemode", "Use GameMode while a Windows program runs",
+            "Raises the CPU governor and process priority.")
+    f.check("laa", "Let 32-bit programs use 4 GB of memory (large address aware)")
+    f.spin("cpu_limit", "Limit to this many CPU cores", 0, 128, 1,
+           "Some old games crash with many cores. 0 means all cores.", zero="All cores")
+    f.heading("Overlays")
+    f.check("mangohud", "Show MangoHud (frame rate, CPU, GPU)")
+    f.combo("dxvk_hud", "DXVK overlay", [("off", "Off"), ("fps", "Frame rate"),
+                                          ("frametimes", "Frame rate and frame times"),
+                                          ("gpu", "Frame rate, GPU load and memory"),
+                                          ("full", "Everything")])
+    f.heading("Windows and input")
+    f.check("grab_fullscreen", "Keep the mouse inside full-screen programs")
+    f.combo("mouse_warp", "Mouse warping (DirectInput)", [
+        ("enable", "Enabled"), ("disable", "Disabled"), ("force", "Forced")],
+        "Try 'Forced' if the camera spins or stops in a game.")
+    f.spin("audio_latency", "Audio latency (ms)", 10, 200, 5, "Raise it if the sound crackles.")
+    return f
+
+
+def page_desktop(st):
+    f = Form(st)
+    f.heading("Look")
+    f.combo("theme", "Windows theme", [("classic", "Classic (matches TiteOS)"),
+                                        ("light", "Wine Light")])
+    f.combo("font_smoothing", "Font smoothing", [
+        ("off", "Off"), ("grayscale", "Standard"), ("rgb", "ClearType (RGB)"),
+        ("bgr", "ClearType (BGR)")])
+    f.combo("dpi", "Screen resolution (DPI)", [
+        (96, "96 (100%)"), (120, "120 (125%)"), (144, "144 (150%)"), (168, "168 (175%)"),
+        (192, "192 (200%)")])
+    f.heading("Windows")
+    f.check("decorated", "Let TiteOS draw the window frames")
+    f.check("managed", "Let TiteOS manage Windows programs' windows")
+    f.check("use_take_focus", "Use 'take focus' for keyboard focus")
+    f.heading("Virtual desktop")
+    f.check("virtual_desktop", "Run Windows programs inside one virtual desktop window")
+    f.entry("desktop_size", "Virtual desktop size", "For example 1920x1080")
+    return f
+
+
+def page_audio(st):
+    f = Form(st)
+    f.heading("Audio")
+    f.combo("audio_driver", "Sound system", [("pulse", "PipeWire / PulseAudio"),
+                                             ("alsa", "ALSA")])
+    f.heading("Display")
+    f.combo("graphics_driver", "Display server", [("x11", "X11"),
+                                                  ("wayland", "Wayland (experimental)")])
+    return f
+
+
+def page_drives(st, win):
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin=12)
+    box.pack_start(Gtk.Label(label="Drive letters Windows programs see (C: is the system drive).",
+                             xalign=0), False, False, 0)
+    store = Gtk.ListStore(str, str)
+    view = Gtk.TreeView(model=store)
+    for i, t in enumerate(("Drive", "Folder")):
+        view.append_column(Gtk.TreeViewColumn(t, Gtk.CellRendererText(), text=i))
+
+    def refresh():
+        store.clear()
+        for k, v in drives().items():
+            store.append([k, v])
+
+    def add():
+        dlg = Gtk.FileChooserDialog(title="Folder for the new drive", parent=win,
+                                    action=Gtk.FileChooserAction.SELECT_FOLDER)
+        dlg.add_buttons("Cancel", Gtk.ResponseType.CANCEL, "Add", Gtk.ResponseType.OK)
+        if dlg.run() == Gtk.ResponseType.OK:
+            used = set(drives())
+            free = [c + ":" for c in "DEFGHIJKLMNOPQRSTUVWXY" if c + ":" not in used]
+            if free:
+                set_drive(free[0], dlg.get_filename())
+        dlg.destroy()
+        refresh()
+
+    def remove():
+        model, it = view.get_selection().get_selected()
+        if it and model[it][0] != "C:":
+            set_drive(model[it][0], None)
+            refresh()
+
+    refresh()
+    box.pack_start(scrolled(view), True, True, 0)
+    row = Gtk.Box(spacing=6)
+    for text, cb in (("Add…", add), ("Remove", remove)):
+        b = Gtk.Button(label=text)
+        b.connect("clicked", lambda *_, c=cb: c())
+        row.pack_start(b, False, False, 0)
+    box.pack_start(row, False, False, 0)
+    return box
+
+
+MODES = [("native,builtin", "Windows (native), then Wine"), ("builtin,native", "Wine, then Windows"),
+         ("native", "Windows (native) only"), ("builtin", "Wine only"), ("disabled", "Disabled")]
+
+
+def page_libraries(st):
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin=12)
+    box.pack_start(Gtk.Label(label="Choose, per DLL, whether Windows' own file or Wine's version is used.",
+                             xalign=0, wrap=True), False, False, 0)
+    store = Gtk.ListStore(str, str)
+    view = Gtk.TreeView(model=store)
+    for i, t in enumerate(("DLL", "Use")):
+        view.append_column(Gtk.TreeViewColumn(t, Gtk.CellRendererText(), text=i))
+    labels = dict(MODES)
+
+    def refresh():
+        store.clear()
+        for k, v in sorted(dll_overrides().items()):
+            store.append([k, labels.get(v or "disabled", v)])
+
+    row = Gtk.Box(spacing=6)
+    name = Gtk.Entry(placeholder_text="e.g. d3dcompiler_47")
+    mode = Gtk.ComboBoxText()
+    for v, t in MODES:
+        mode.append(v, t)
+    mode.set_active(0)
+
+    def add():
+        n = name.get_text().strip().lower().removesuffix(".dll")
+        if n:
+            set_dll_override(n, mode.get_active_id())
+            refresh()
+
+    def remove():
+        model, it = view.get_selection().get_selected()
+        if it:
+            set_dll_override(model[it][0], None)
+            refresh()
+
+    refresh()
+    box.pack_start(scrolled(view), True, True, 0)
+    row.pack_start(name, True, True, 0)
+    row.pack_start(mode, False, False, 0)
+    for text, cb in (("Add / Change", add), ("Remove", remove)):
+        b = Gtk.Button(label=text)
+        b.connect("clicked", lambda *_, c=cb: c())
+        row.pack_start(b, False, False, 0)
+    box.pack_start(row, False, False, 0)
+    return box
+
+
+def page_apps(st, win):
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin=12)
+    box.pack_start(Gtk.Label(label="Settings for one program, overriding the ones above.",
+                             xalign=0), False, False, 0)
+    store = Gtk.ListStore(str, str)
+    view = Gtk.TreeView(model=store)
+    for i, t in enumerate(("Program", "Settings")):
+        view.append_column(Gtk.TreeViewColumn(t, Gtk.CellRendererText(), text=i))
+    vnames = dict(WINDOWS_VERSIONS)
+
+    def describe(a):
+        parts = []
+        if a.get("version"):
+            parts.append(vnames.get(a["version"], a["version"]))
+        if a.get("wined3d"):
+            parts.append("WineD3D instead of DXVK")
+        if a.get("virtual_desktop"):
+            parts.append("virtual desktop " + a.get("desktop_size", ""))
+        return ", ".join(parts) or "defaults"
+
+    def refresh():
+        store.clear()
+        for exe, a in sorted(st["apps"].items()):
+            store.append([exe, describe(a)])
+
+    def edit(exe=None):
+        if exe is None:
+            dlg = Gtk.FileChooserDialog(title="Choose a Windows program", parent=win)
+            dlg.add_buttons("Cancel", Gtk.ResponseType.CANCEL, "Choose", Gtk.ResponseType.OK)
+            filt = Gtk.FileFilter()
+            filt.set_name("Windows programs")
+            filt.add_pattern("*.exe")
+            filt.add_pattern("*.EXE")
+            dlg.add_filter(filt)
+            ok = dlg.run() == Gtk.ResponseType.OK
+            exe = Path(dlg.get_filename()).name if ok else None
+            dlg.destroy()
+            if not exe:
+                return
+        a = dict(st["apps"].get(exe, {}))
+        dlg = Gtk.Dialog(title=exe, transient_for=win, modal=True)
+        dlg.add_buttons("Cancel", Gtk.ResponseType.CANCEL, "OK", Gtk.ResponseType.OK)
+        grid = Gtk.Grid(column_spacing=12, row_spacing=6, margin=12)
+        ver = Gtk.ComboBoxText()
+        ver.append("", "Same as everything else")
+        for v, t in WINDOWS_VERSIONS:
+            ver.append(v, t)
+        ver.set_active_id(a.get("version", ""))
+        wd = Gtk.CheckButton(label="Use WineD3D instead of DXVK", active=a.get("wined3d", False))
+        vd = Gtk.CheckButton(label="Run in its own virtual desktop", active=a.get("virtual_desktop", False))
+        size = Gtk.Entry(text=a.get("desktop_size", st["desktop_size"]))
+        grid.attach(Gtk.Label(label="Windows version", xalign=0), 0, 0, 1, 1)
+        grid.attach(ver, 1, 0, 1, 1)
+        grid.attach(wd, 0, 1, 2, 1)
+        grid.attach(vd, 0, 2, 1, 1)
+        grid.attach(size, 1, 2, 1, 1)
+        dlg.get_content_area().add(grid)
+        dlg.show_all()
+        if dlg.run() == Gtk.ResponseType.OK:
+            a = {"version": ver.get_active_id() or "", "wined3d": wd.get_active(),
+                 "virtual_desktop": vd.get_active(), "desktop_size": size.get_text()}
+            st["apps"][exe] = a
+            refresh()
+        dlg.destroy()
+
+    def remove():
+        model, it = view.get_selection().get_selected()
+        if it:
+            st["apps"][model[it][0]] = {}
+            refresh()
+
+    view.connect("row-activated", lambda v, p, c: edit(store[p][0]))
+    refresh()
+    box.pack_start(scrolled(view), True, True, 0)
+    row = Gtk.Box(spacing=6)
+    for text, cb in (("Add program…", lambda: edit()), ("Reset", remove)):
+        b = Gtk.Button(label=text)
+        b.connect("clicked", lambda *_, c=cb: c())
+        row.pack_start(b, False, False, 0)
+    box.pack_start(row, False, False, 0)
+    return box
+
+
+def page_advanced(st, win):
+    f = Form(st)
+    f.heading("Troubleshooting")
+    f.combo("debug", "Wine debug messages", [("off", "Off (fastest)"), ("errors", "Errors"),
+                                              ("warnings", "Errors and warnings"),
+                                              ("full", "Everything (very slow)")])
+    f.check("log_files", "Save each program's messages to ~/.cache/titeos/logs")
+    f.heading("Tools")
+    f.button("Registry Editor", lambda: run_bg("wine", "regedit"))
+    f.button("Wine configuration (winecfg)", lambda: run_bg("wine", "winecfg"))
+    f.button("Windows Task Manager", lambda: run_bg("wine", "taskmgr"))
+    f.button("Open C:\\ drive", lambda: run_bg("xdg-open", str(PREFIX / "drive_c")))
+
+    def reset():
+        d = Gtk.MessageDialog(transient_for=win, modal=True, message_type=Gtk.MessageType.WARNING,
+                              buttons=Gtk.ButtonsType.OK_CANCEL,
+                              text="Reset your Windows environment?")
+        d.format_secondary_text("Your registry and per-user Windows settings are recreated. "
+                                "Programs in Program Files and your files stay.")
+        if d.run() == Gtk.ResponseType.OK:
+            subprocess.run(["wineserver", "-k"], env=wine_env(), check=False)
+            subprocess.run(["rm", "-rf", "--", str(PREFIX)], check=False)
+            subprocess.run(["titeos-winsys", "init"], check=False)
+            apply(st)
+        d.destroy()
+
+    f.button("Reset Windows environment…", reset)
+    ver = subprocess.run(["wine", "--version"], capture_output=True, text=True).stdout.strip()
+    f.heading("About")
+    f.note(f"Engine: {ver or 'unknown'}. Windows environment: {PREFIX}")
+    return f
+
+
+# ---------------------------------------------------------------- window
+class SettingsWindow(Gtk.Window):
+    def __init__(self):
+        super().__init__(title="Windows Settings")
+        self.set_default_size(640, 560)
+        self.set_icon_name("preferences-system")
+        self.st = load_state()
+        nb = Gtk.Notebook()
+        pages = [
+            ("General", page_general(self.st)),
+            ("Graphics", page_graphics(self.st)),
+            ("Gaming", page_gaming(self.st)),
+            ("Desktop", page_desktop(self.st)),
+            ("Audio & Display", page_audio(self.st)),
+            ("Drives", page_drives(self.st, self)),
+            ("Libraries", page_libraries(self.st)),
+            ("Per-Program", page_apps(self.st, self)),
+            ("Advanced", page_advanced(self.st, self)),
+        ]
+        for title, w in pages:
+            nb.append_page(scrolled(w) if isinstance(w, Form) else w, Gtk.Label(label=title))
+        buttons = Gtk.Box(spacing=6, margin=8)
+        for text, cb in (("Defaults", self.defaults), ("Apply", self.on_apply),
+                         ("OK", self.on_ok), ("Cancel", lambda *_: self.destroy())):
+            b = Gtk.Button(label=text)
+            b.connect("clicked", cb)
+            buttons.pack_end(b, False, False, 0) if text != "Defaults" else buttons.pack_start(b, False, False, 0)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        box.pack_start(nb, True, True, 0)
+        box.pack_start(buttons, False, False, 0)
+        self.add(box)
+
+    def defaults(self, *_):
+        apps = self.st["apps"]
+        self.st.clear()
+        self.st.update(json.loads(json.dumps(DEFAULTS)), apps=apps)
+        apply(self.st)
+        self.destroy()
+        win = SettingsWindow()
+        win.connect("destroy", Gtk.main_quit)
+        win.show_all()
+
+    def on_apply(self, *_):
+        apply(self.st)
+
+    def on_ok(self, *_):
+        apply(self.st)
+        self.destroy()
+
+
+def main(argv):
+    if "--apply" in argv:          # apply saved settings without a window
+        apply(load_state())
+        return 0
+    if "--print" in argv:          # show what would be written
+        st = load_state()
+        print(build_env(st))
+        print(build_reg(st).replace("\r", ""))
+        return 0
+    win = SettingsWindow()
+    win.connect("destroy", Gtk.main_quit)
+    win.show_all()
+    Gtk.main()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

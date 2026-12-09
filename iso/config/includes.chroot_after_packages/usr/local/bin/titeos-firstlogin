@@ -1,0 +1,26 @@
+#!/bin/bash
+# Runs once per user at first login: create the standard folders and mark the
+# TiteOS desktop icons as trusted so they open without a security prompt.
+stamp="${XDG_CONFIG_HOME:-$HOME/.config}/titeos/firstlogin-done"
+[ -f "$stamp" ] && exit 0
+mkdir -p "$HOME/Documents" "$HOME/Downloads" "$HOME/Pictures" "$HOME/Music" "$HOME/Videos"
+command -v xdg-user-dirs-update >/dev/null && xdg-user-dirs-update
+desk=$(xdg-user-dir DESKTOP 2>/dev/null || echo "$HOME/Desktop")
+docs=$(xdg-user-dir DOCUMENTS 2>/dev/null || echo "$HOME/Documents")
+mkdir -p "$desk"
+cat > "$desk/02-my-documents.desktop" <<EOD
+[Desktop Entry]
+Type=Application
+Name=My Documents
+Exec=thunar "$docs"
+Icon=folder-documents
+Terminal=false
+EOD
+for f in "$desk"/*.desktop; do
+    [ -f "$f" ] || continue
+    chmod +x "$f"
+    gio set -t string "$f" metadata::xfce-exe-checksum "$(sha256sum "$f" | cut -d' ' -f1)" 2>/dev/null
+done
+mkdir -p "$(dirname "$stamp")" && touch "$stamp"
+# set up the Windows Subsystem in the background, so the first .exe starts quickly
+nohup titeos-winsys init --quiet >/dev/null 2>&1 &

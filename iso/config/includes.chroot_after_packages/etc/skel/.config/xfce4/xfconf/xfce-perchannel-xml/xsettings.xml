@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <channel name="xsettings" version="1.0">
   <property name="Net" type="empty">
-    <property name="ThemeName" type="string" value="ThinkClassic"/>
+    <property name="ThemeName" type="string" value="TiteClassic"/>
     <property name="IconThemeName" type="string" value="Chicago95"/>
     <property name="EnableEventSounds" type="bool" value="false"/>
   </property>
   <property name="Gtk" type="empty">
-    <property name="FontName" type="string" value="DejaVu Sans 9"/>
+    <property name="FontName" type="string" value="Tahoma 8"/>
     <property name="MonospaceFontName" type="string" value="DejaVu Sans Mono 10"/>
     <property name="ButtonImages" type="bool" value="true"/>
     <property name="MenuImages" type="bool" value="true"/>

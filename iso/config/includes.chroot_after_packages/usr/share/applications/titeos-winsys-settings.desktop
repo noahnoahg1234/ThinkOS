@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Windows Settings
+Comment=Windows version, drives, DLLs and graphics for Windows programs
+Exec=titeos-winsys settings
+Icon=preferences-system
+Terminal=false
+Categories=System;X-TiteOS-Windows;
+

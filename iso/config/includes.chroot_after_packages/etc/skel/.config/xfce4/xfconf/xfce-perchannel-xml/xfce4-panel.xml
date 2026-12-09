@@ -14,6 +14,11 @@
       <property name="mode" type="uint" value="0"/>
       <property name="plugin-ids" type="array">
         <value type="int" value="1"/>
+        <value type="int" value="9"/>
+        <value type="int" value="10"/>
+        <value type="int" value="11"/>
+        <value type="int" value="12"/>
+        <value type="int" value="13"/>
         <value type="int" value="2"/>
         <value type="int" value="3"/>
         <value type="int" value="4"/>
@@ -29,18 +34,38 @@
       <property name="button-title" type="string" value="Start"/>
       <property name="show-button-title" type="bool" value="true"/>
       <property name="show-button-icon" type="bool" value="true"/>
-      <property name="button-icon" type="string" value="thinkos-start"/>
+      <property name="button-icon" type="string" value="titeos-start"/>
       <property name="view-mode" type="int" value="1"/>
       <property name="position-categories-alternate" type="bool" value="true"/>
       <property name="favorites" type="array">
         <value type="string" value="firefox-esr.desktop"/>
         <value type="string" value="thunar.desktop"/>
-        <value type="string" value="thinkos-winsys-components.desktop"/>
-        <value type="string" value="thinkos-winsys-uninstaller.desktop"/>
-        <value type="string" value="thinkos-winsys-cmd.desktop"/>
+        <value type="string" value="titeos-winsys-components.desktop"/>
+        <value type="string" value="titeos-winsys-uninstaller.desktop"/>
+        <value type="string" value="titeos-winsys-cmd.desktop"/>
         <value type="string" value="xfce4-terminal.desktop"/>
         <value type="string" value="org.xfce.mousepad.desktop"/>
         <value type="string" value="xfce-settings-manager.desktop"/>
+      </property>
+    </property>
+    <!-- Quick Launch, as on the ReactOS / Windows 2000 taskbar -->
+    <property name="plugin-9" type="string" value="separator">
+      <property name="style" type="uint" value="1"/>
+    </property>
+    <property name="plugin-10" type="string" value="showdesktop"/>
+    <property name="plugin-11" type="string" value="launcher">
+      <property name="items" type="array">
+        <value type="string" value="firefox-esr.desktop"/>
+      </property>
+    </property>
+    <property name="plugin-12" type="string" value="launcher">
+      <property name="items" type="array">
+        <value type="string" value="thunar.desktop"/>
+      </property>
+    </property>
+    <property name="plugin-13" type="string" value="launcher">
+      <property name="items" type="array">
+        <value type="string" value="titeos-winsys-cmd.desktop"/>
       </property>
     </property>
     <property name="plugin-2" type="string" value="separator">

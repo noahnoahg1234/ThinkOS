@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Add or Remove Windows Programs
+Comment=Install or remove Windows programs
+Exec=titeos-run uninstaller
+Icon=system-software-install
+Terminal=false
+Categories=System;X-TiteOS-Windows;
+

@@ -1,0 +1,48 @@
+#!/bin/sh
+# Classic look: icons, wallpaper, theme defaults.
+set -e
+
+# Classic retro icon set (Chicago95, third-party, GPL-3.0 / MIT). Falls back to
+# elementary-xfce if it cannot be downloaded, so the build never fails on it.
+CHICAGO95_URL="${CHICAGO95_URL:-https://github.com/grassmunk/Chicago95/archive/refs/heads/master.tar.gz}"
+tmp=$(mktemp -d)
+if wget -q -O "$tmp/c95.tar.gz" "$CHICAGO95_URL" && \
+   tar -xzf "$tmp/c95.tar.gz" -C "$tmp" --strip-components=1 --wildcards '*/Icons/*' && \
+   [ -d "$tmp/Icons/Chicago95" ]; then
+    rm -rf /usr/share/icons/Chicago95
+    cp -a "$tmp/Icons/Chicago95" /usr/share/icons/
+    gtk-update-icon-cache -f -q /usr/share/icons/Chicago95 || true
+    echo "titeos: installed Chicago95 icons"
+else
+    echo "titeos: WARNING: could not fetch Chicago95 icons, using elementary-xfce" >&2
+    for f in /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xsettings.xml \
+             /etc/lightdm/lightdm-gtk-greeter.conf.d/50-titeos.conf \
+             /usr/share/themes/TiteClassic/index.theme; do
+        sed -i 's/Chicago95/elementary-Xfce/' "$f"
+    done
+fi
+rm -rf "$tmp"
+
+gtk-update-icon-cache -f -q /usr/share/icons/hicolor || true
+
+# ReactOS-style UI font: Wine's open-source Tahoma (LGPL), made visible to
+# every Linux program, not only to Windows ones
+if [ -f /usr/share/wine/fonts/tahoma.ttf ]; then
+    mkdir -p /usr/share/fonts/truetype/wine-tahoma
+    ln -sf /usr/share/wine/fonts/tahoma.ttf /usr/share/wine/fonts/tahomabd.ttf /usr/share/fonts/truetype/wine-tahoma/
+    fc-cache -f /usr/share/fonts/truetype/wine-tahoma
+    echo "titeos: Tahoma UI font enabled"
+fi
+
+# the installer is "Install TiteOS"
+find /usr/share/applications /etc/skel -name 'install-debian.desktop' -exec sed -i \
+    -e 's/^Name\(\[[^]]*\]\)\?=.*/Name\1=Install TiteOS/' \
+    -e 's/^Comment\(\[[^]]*\]\)\?=.*/Comment\1=Install TiteOS on this computer/' {} + 2>/dev/null || true
+
+# TiteOS wallpaper as the system-wide default background
+update-alternatives --install /usr/share/images/desktop-base/desktop-background \
+    desktop-background /usr/share/backgrounds/titeos/titeos-default.svg 90
+update-alternatives --set desktop-background /usr/share/backgrounds/titeos/titeos-default.svg
+
+# file-type associations for .exe/.msi -> Windows
+update-desktop-database -q /usr/share/applications || true

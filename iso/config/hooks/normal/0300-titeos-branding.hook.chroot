@@ -1,0 +1,20 @@
+#!/bin/sh
+# Name the system.
+set -e
+echo titeos > /etc/hostname
+cat > /etc/issue <<'EOT'
+TiteOS (based on Debian GNU/Linux 13) \n \l
+
+EOT
+cat > /etc/motd <<'EOT'
+
+TiteOS - a classic-style Linux desktop that runs Windows programs directly.
+Folders: /Users  /Program Files  /Windows  /Linux
+Windows programs:  titeos-run PROGRAM.exe   |   titeos-winsys components
+
+EOT
+cat > /etc/titeos-release <<'EOT'
+NAME="TiteOS"
+VERSION="0.2"
+BASE="Debian GNU/Linux 13 (trixie)"
+EOT

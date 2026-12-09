@@ -1,4 +1,4 @@
-name: Build ThinkOS ISO
+name: Build TiteOS ISO
 
 on:
   push:
@@ -16,11 +16,13 @@ jobs:
           python3 tools/gen_theme.py
           git diff --exit-code
       - name: Check Python tools
-        run: python3 -m py_compile tools/gen_theme.py iso/config/includes.chroot_after_packages/usr/local/lib/thinkos/winsys-detect
+        run: python3 -m py_compile tools/gen_theme.py iso/config/includes.chroot_after_packages/usr/local/lib/titeos/winsys-detect iso/config/includes.chroot_after_packages/usr/local/bin/titeos-winsys-settings
       - name: Shellcheck
         run: |
           shellcheck build.sh iso/auto/* iso/config/hooks/normal/* \
-            iso/config/includes.chroot_after_packages/usr/local/bin/* \
+            iso/config/includes.chroot_after_packages/usr/local/bin/titeos-run \
+            iso/config/includes.chroot_after_packages/usr/local/bin/titeos-winsys \
+            iso/config/includes.chroot_after_packages/usr/local/bin/titeos-firstlogin \
             iso/config/includes.chroot_after_packages/usr/local/sbin/*
 
   iso:
@@ -36,6 +38,6 @@ jobs:
         run: ./build.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: thinkos-iso
-          path: iso/thinkos-amd64.hybrid.iso
+          name: titeos-iso
+          path: iso/titeos-amd64.hybrid.iso
           compression-level: 0

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Windows Components
+Comment=Install Microsoft runtimes, or import fonts and files from your Windows copy
+Exec=titeos-winsys components
+Icon=applications-system
+Terminal=false
+Categories=System;X-TiteOS-Windows;
+

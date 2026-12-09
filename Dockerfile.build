@@ -1,4 +1,4 @@
-# Build environment for the ThinkOS ISO: Debian 13 with live-build.
+# Build environment for the TiteOS ISO: Debian 13 with live-build.
 FROM debian:trixie
 RUN apt-get update && \
     DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \

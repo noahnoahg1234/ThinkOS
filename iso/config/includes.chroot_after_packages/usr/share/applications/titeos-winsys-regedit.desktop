@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Registry Editor
+Comment=Edit the Windows registry
+Exec=titeos-run regedit
+Icon=preferences-desktop
+Terminal=false
+Categories=System;X-TiteOS-Windows;
+

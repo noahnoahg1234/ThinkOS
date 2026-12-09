@@ -1,0 +1,165 @@
+#!/bin/bash
+# titeos-run: run a Windows program on TiteOS, without a virtual machine.
+#
+#   titeos-run PROGRAM.exe [ARGS]   run a program (also .msi .bat .cmd .lnk)
+#   titeos-run notepad|cmd|regedit|taskmgr|control|explorer|winecfg|uninstaller
+#   titeos-run --proton GAME.exe    run a game with Proton (GE-Proton via umu)
+#   titeos-run --wine ARGS...       run "wine ARGS..." with TiteOS's settings
+#                                   (used by Start-menu shortcuts of installed programs)
+#
+# Options:  --hud   show the MangoHud frame-rate overlay
+#           --no-components   don't check for missing Microsoft runtimes
+#           --wined3d   this time, use WineD3D instead of DXVK
+#
+# Settings come from "Windows Settings" (~/.config/titeos/winsys.conf).
+#
+# Before a program starts, titeos-run reads which Microsoft runtimes it links
+# against (Visual C++, D3DX, .NET, XNA ...) and offers to install the genuine
+# ones. Graphics go through DXVK/VKD3D (Direct3D on Vulkan), as in Proton.
+set -uo pipefail
+
+export WINEPREFIX="${TITEOS_WINEPREFIX:-$HOME/.local/share/titeos/winsys}"
+CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/titeos"
+DETECT=/usr/local/lib/titeos/winsys-detect
+
+# settings written by "Windows Settings" (titeos-winsys-settings)
+CONF="${XDG_CONFIG_HOME:-$HOME/.config}/titeos/winsys.conf"
+if [ -r "$CONF" ]; then
+    set -a
+    # shellcheck source=/dev/null
+    . "$CONF"
+    set +a
+fi
+
+proton=0 hud=0 components="${TITEOS_COMPONENTS:-1}" passthrough=0
+[ "${TITEOS_DEFAULT_RUNNER:-wine}" = proton ] && proton=1
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --proton) proton=1 ;;
+        --no-proton) proton=0 ;;
+        --hud) hud=1 ;;
+        --no-components) components=0 ;;
+        --wined3d) export WINEDLLOVERRIDES="d3d8,d3d9,d3d10core,d3d11,dxgi=b${WINEDLLOVERRIDES:+;$WINEDLLOVERRIDES}" ;;
+        --wine) passthrough=1; shift; break ;;
+        --help|-h) sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        --) shift; break ;;
+        *) break ;;
+    esac
+    shift
+done
+[ $# -ge 1 ] || { sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+
+gui() { [ -z "${TITEOS_NOGUI:-}" ] && [ ! -t 0 ] && [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] && command -v zenity >/dev/null; }
+die() { if gui; then zenity --error --title="Windows Subsystem" --width=460 --text="$*" 2>/dev/null; else printf 'titeos-run: %s\n' "$*" >&2; fi; exit 1; }
+mkdir -p "$CACHE"
+
+# ---- Proton-style environment ----
+export WINEDEBUG="${WINEDEBUG:--all}"
+export DXVK_LOG_LEVEL="${DXVK_LOG_LEVEL:-none}"
+export DXVK_STATE_CACHE_PATH="$CACHE/dxvk"
+export VKD3D_SHADER_CACHE_PATH="$CACHE/vkd3d"
+export VKD3D_DEBUG="${VKD3D_DEBUG:-none}"
+export WINE_LARGE_ADDRESS_AWARE="${WINE_LARGE_ADDRESS_AWARE:-1}"
+export PULSE_LATENCY_MSEC="${PULSE_LATENCY_MSEC:-60}"
+export __GL_SHADER_DISK_CACHE=1 __GL_SHADER_DISK_CACHE_PATH="$CACHE/gl"
+export MESA_SHADER_CACHE_DIR="$CACHE/mesa"
+mkdir -p "$DXVK_STATE_CACHE_PATH" "$VKD3D_SHADER_CACHE_PATH" "$__GL_SHADER_DISK_CACHE_PATH" "$MESA_SHADER_CACHE_DIR"
+{ [ "$hud" = 1 ] || [ "${TITEOS_MANGOHUD:-0}" = 1 ]; } && export MANGOHUD=1
+
+launch=()
+command -v gamemoderun >/dev/null && [ "${TITEOS_GAMEMODE:-1}" = 1 ] && launch+=(gamemoderun)
+
+# run_wine ARGS...: wine with the launch wrappers, an optional log file, and
+# afterwards new Start-menu shortcuts are pointed at titeos-run
+run_wine() {
+    local rc
+    if [ "${TITEOS_LOG:-0}" = 1 ]; then
+        mkdir -p "$CACHE/logs"
+        "${launch[@]}" wine "$@" >> "$CACHE/logs/$(basename -- "${logname:-wine}").log" 2>&1
+    else
+        "${launch[@]}" wine "$@"
+    fi
+    rc=$?
+    titeos-winsys fix-shortcuts >/dev/null 2>&1 || true
+    return $rc
+}
+
+if [ "$passthrough" = 1 ]; then
+    titeos-winsys init || exit 1
+    logname="${*: -1}"
+    run_wine "$@"
+    exit $?
+fi
+
+target="$1"; shift
+
+# ---- Proton mode ----
+if [ "$proton" = 1 ]; then
+    command -v umu-run >/dev/null || PATH="$HOME/.local/bin:$PATH"
+    command -v umu-run >/dev/null || { titeos-winsys proton || exit 1; }
+    [ -f "$target" ] || die "No such program: $target"
+    cd "$(dirname -- "$target")" || exit 1
+    export WINEPREFIX="$HOME/.local/share/titeos/proton"
+    export GAMEID="${GAMEID:-umu-default}" PROTONPATH="${PROTONPATH:-GE-Proton}"
+    exec "${launch[@]}" umu-run "$(realpath -- "$target")" "$@"
+fi
+
+titeos-winsys init || exit 1
+
+# ---- built-in Windows programs ----
+if [ ! -e "$target" ]; then
+    case "${target,,}" in
+        cmd|cmd.exe)
+            if [ -t 0 ]; then exec wine cmd "$@"; fi
+            exec xfce4-terminal --title="Command Prompt" -x wine cmd "$@" ;;
+        notepad|regedit|taskmgr|control|explorer|winecfg|uninstaller|winefile|wordpad|iexplore|msinfo32|winver|clock|hh)
+            exec wine "${target,,}" "$@" ;;
+        *) die "No such program: $target" ;;
+    esac
+fi
+
+target=$(realpath -- "$target")
+dir=$(dirname -- "$target")
+
+# ---- genuine Microsoft runtimes the program needs ----
+check_components() {
+    local exe="$1" stamp missing=() why=() v r
+    stamp="$CACHE/checked/$(stat -c '%s-%Y' -- "$exe")-$(basename -- "$exe")"
+    [ -e "$stamp" ] && return 0
+    while IFS=$'\t' read -r v r; do
+        [ -n "$v" ] || continue
+        grep -qx "$v" "$WINEPREFIX/winetricks.log" 2>/dev/null && continue
+        missing+=("$v"); why+=("• $r")
+    done < <(python3 -I "$DETECT" --explain "$exe" 2>/dev/null)
+    mkdir -p "$CACHE/checked"
+    if [ ${#missing[@]} -eq 0 ]; then touch "$stamp"; return 0; fi
+    local msg
+    msg="$(basename -- "$exe") needs these Microsoft components:
+
+$(printf '%s\n' "${why[@]}")
+
+Install them now? They are downloaded from Microsoft."
+    if gui; then
+        zenity --question --title="Windows Subsystem" --width=520 --text="$msg" \
+               --ok-label="Install" --cancel-label="Run without" 2>/dev/null || { touch "$stamp"; return 0; }
+    elif [ -t 0 ]; then
+        printf '%s [Y/n] ' "$msg"; read -r a; [ "${a,,}" = n ] && { touch "$stamp"; return 0; }
+    elif [ "${TITEOS_AUTO_COMPONENTS:-0}" != 1 ]; then
+        # nobody to ask: say what is missing and run anyway
+        printf '%s\n(not installing: no one to ask; set TITEOS_AUTO_COMPONENTS=1)\n' "$msg" >&2
+        return 0
+    fi
+    titeos-winsys install "${missing[@]}" && touch "$stamp"
+}
+
+# programs start in their own folder, as Windows does
+cd "$dir" || exit 1
+logname="$target"
+case "${target,,}" in
+    *.msi)       run_wine msiexec /i "$target" "$@" ;;
+    *.bat|*.cmd) run_wine cmd /c "$target" "$@" ;;
+    *.lnk|*.url) run_wine start /unix "$target" "$@" ;;
+    *)
+        [ "$components" = 1 ] && check_components "$target"
+        run_wine "$target" "$@" ;;
+esac

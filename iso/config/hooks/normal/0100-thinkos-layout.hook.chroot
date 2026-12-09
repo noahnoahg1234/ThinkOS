@@ -1,4 +1,0 @@
-#!/bin/sh
-# Create /Users, /Program Files, /Windows and /Linux.
-set -e
-/usr/local/sbin/thinkos-layout /

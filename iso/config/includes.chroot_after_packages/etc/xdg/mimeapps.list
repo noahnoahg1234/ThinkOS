@@ -1,13 +1,13 @@
 [Default Applications]
-application/x-ms-dos-executable=thinkos-run.desktop
-application/x-msdownload=thinkos-run.desktop
-application/x-msdos-program=thinkos-run.desktop
-application/vnd.microsoft.portable-executable=thinkos-run.desktop
-application/x-msi=thinkos-run.desktop
-application/x-bat=thinkos-run.desktop
-application/x-ms-shortcut=thinkos-run.desktop
+application/x-ms-dos-executable=titeos-run.desktop
+application/x-msdownload=titeos-run.desktop
+application/x-msdos-program=titeos-run.desktop
+application/vnd.microsoft.portable-executable=titeos-run.desktop
+application/x-msi=titeos-run.desktop
+application/x-bat=titeos-run.desktop
+application/x-ms-shortcut=titeos-run.desktop
 
 [Added Associations]
-application/x-ms-dos-executable=thinkos-run.desktop;thinkos-run-proton.desktop;
-application/x-msdownload=thinkos-run.desktop;thinkos-run-proton.desktop;
-application/vnd.microsoft.portable-executable=thinkos-run.desktop;thinkos-run-proton.desktop;
+application/x-ms-dos-executable=titeos-run.desktop;titeos-run-proton.desktop;
+application/x-msdownload=titeos-run.desktop;titeos-run-proton.desktop;
+application/vnd.microsoft.portable-executable=titeos-run.desktop;titeos-run-proton.desktop;

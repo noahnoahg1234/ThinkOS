@@ -16,71 +16,131 @@
       <property name="monitor0" type="empty">
         <property name="workspace0" type="empty">
           <property name="color-style" type="int" value="0"/>
+          <property name="rgba1" type="array">
+            <value type="double" value="0.227451"/>
+            <value type="double" value="0.431373"/>
+            <value type="double" value="0.647059"/>
+            <value type="double" value="1.000000"/>
+          </property>
           <property name="image-style" type="int" value="5"/>
-          <property name="last-image" type="string" value="/usr/share/backgrounds/thinkos/thinkos-default.svg"/>
+          <property name="last-image" type="string" value="/usr/share/backgrounds/titeos/titeos-default.svg"/>
         </property>
       </property>
       <property name="monitorVirtual-1" type="empty">
         <property name="workspace0" type="empty">
           <property name="color-style" type="int" value="0"/>
+          <property name="rgba1" type="array">
+            <value type="double" value="0.227451"/>
+            <value type="double" value="0.431373"/>
+            <value type="double" value="0.647059"/>
+            <value type="double" value="1.000000"/>
+          </property>
           <property name="image-style" type="int" value="5"/>
-          <property name="last-image" type="string" value="/usr/share/backgrounds/thinkos/thinkos-default.svg"/>
+          <property name="last-image" type="string" value="/usr/share/backgrounds/titeos/titeos-default.svg"/>
         </property>
       </property>
       <property name="monitorVirtual1" type="empty">
         <property name="workspace0" type="empty">
           <property name="color-style" type="int" value="0"/>
+          <property name="rgba1" type="array">
+            <value type="double" value="0.227451"/>
+            <value type="double" value="0.431373"/>
+            <value type="double" value="0.647059"/>
+            <value type="double" value="1.000000"/>
+          </property>
           <property name="image-style" type="int" value="5"/>
-          <property name="last-image" type="string" value="/usr/share/backgrounds/thinkos/thinkos-default.svg"/>
+          <property name="last-image" type="string" value="/usr/share/backgrounds/titeos/titeos-default.svg"/>
         </property>
       </property>
       <property name="monitorVGA-1" type="empty">
         <property name="workspace0" type="empty">
           <property name="color-style" type="int" value="0"/>
+          <property name="rgba1" type="array">
+            <value type="double" value="0.227451"/>
+            <value type="double" value="0.431373"/>
+            <value type="double" value="0.647059"/>
+            <value type="double" value="1.000000"/>
+          </property>
           <property name="image-style" type="int" value="5"/>
-          <property name="last-image" type="string" value="/usr/share/backgrounds/thinkos/thinkos-default.svg"/>
+          <property name="last-image" type="string" value="/usr/share/backgrounds/titeos/titeos-default.svg"/>
         </property>
       </property>
       <property name="monitorHDMI-1" type="empty">
         <property name="workspace0" type="empty">
           <property name="color-style" type="int" value="0"/>
+          <property name="rgba1" type="array">
+            <value type="double" value="0.227451"/>
+            <value type="double" value="0.431373"/>
+            <value type="double" value="0.647059"/>
+            <value type="double" value="1.000000"/>
+          </property>
           <property name="image-style" type="int" value="5"/>
-          <property name="last-image" type="string" value="/usr/share/backgrounds/thinkos/thinkos-default.svg"/>
+          <property name="last-image" type="string" value="/usr/share/backgrounds/titeos/titeos-default.svg"/>
         </property>
       </property>
       <property name="monitorHDMI-A-1" type="empty">
         <property name="workspace0" type="empty">
           <property name="color-style" type="int" value="0"/>
+          <property name="rgba1" type="array">
+            <value type="double" value="0.227451"/>
+            <value type="double" value="0.431373"/>
+            <value type="double" value="0.647059"/>
+            <value type="double" value="1.000000"/>
+          </property>
           <property name="image-style" type="int" value="5"/>
-          <property name="last-image" type="string" value="/usr/share/backgrounds/thinkos/thinkos-default.svg"/>
+          <property name="last-image" type="string" value="/usr/share/backgrounds/titeos/titeos-default.svg"/>
         </property>
       </property>
       <property name="monitoreDP-1" type="empty">
         <property name="workspace0" type="empty">
           <property name="color-style" type="int" value="0"/>
+          <property name="rgba1" type="array">
+            <value type="double" value="0.227451"/>
+            <value type="double" value="0.431373"/>
+            <value type="double" value="0.647059"/>
+            <value type="double" value="1.000000"/>
+          </property>
           <property name="image-style" type="int" value="5"/>
-          <property name="last-image" type="string" value="/usr/share/backgrounds/thinkos/thinkos-default.svg"/>
+          <property name="last-image" type="string" value="/usr/share/backgrounds/titeos/titeos-default.svg"/>
         </property>
       </property>
       <property name="monitorDP-1" type="empty">
         <property name="workspace0" type="empty">
           <property name="color-style" type="int" value="0"/>
+          <property name="rgba1" type="array">
+            <value type="double" value="0.227451"/>
+            <value type="double" value="0.431373"/>
+            <value type="double" value="0.647059"/>
+            <value type="double" value="1.000000"/>
+          </property>
           <property name="image-style" type="int" value="5"/>
-          <property name="last-image" type="string" value="/usr/share/backgrounds/thinkos/thinkos-default.svg"/>
+          <property name="last-image" type="string" value="/usr/share/backgrounds/titeos/titeos-default.svg"/>
         </property>
       </property>
       <property name="monitorLVDS-1" type="empty">
         <property name="workspace0" type="empty">
           <property name="color-style" type="int" value="0"/>
+          <property name="rgba1" type="array">
+            <value type="double" value="0.227451"/>
+            <value type="double" value="0.431373"/>
+            <value type="double" value="0.647059"/>
+            <value type="double" value="1.000000"/>
+          </property>
           <property name="image-style" type="int" value="5"/>
-          <property name="last-image" type="string" value="/usr/share/backgrounds/thinkos/thinkos-default.svg"/>
+          <property name="last-image" type="string" value="/usr/share/backgrounds/titeos/titeos-default.svg"/>
         </property>
       </property>
       <property name="monitorscreen" type="empty">
         <property name="workspace0" type="empty">
           <property name="color-style" type="int" value="0"/>
+          <property name="rgba1" type="array">
+            <value type="double" value="0.227451"/>
+            <value type="double" value="0.431373"/>
+            <value type="double" value="0.647059"/>
+            <value type="double" value="1.000000"/>
+          </property>
           <property name="image-style" type="int" value="5"/>
-          <property name="last-image" type="string" value="/usr/share/backgrounds/thinkos/thinkos-default.svg"/>
+          <property name="last-image" type="string" value="/usr/share/backgrounds/titeos/titeos-default.svg"/>
         </property>
       </property>
     </property>

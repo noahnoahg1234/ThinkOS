@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate ThinkOS "ThinkClassic" theme assets.
+"""Generate TiteOS "TiteClassic" theme assets.
 
 Everything here is drawn procedurally so the artwork is original:
   * xfwm4 window-frame pieces and title-bar buttons (XPM)
@@ -12,7 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 CHROOT = ROOT / "iso/config/includes.chroot_after_packages"
-XFWM = CHROOT / "usr/share/themes/ThinkClassic/xfwm4"
+XFWM = CHROOT / "usr/share/themes/TiteClassic/xfwm4"
 
 # Classic palette
 FACE = "#d4d0c8"
@@ -20,7 +20,10 @@ LIGHT = "#ffffff"
 SHADOW = "#808080"
 DARK = "#404040"
 BLACK = "#000000"
+# ReactOS / Windows 2000 classic caption: gradient from TITLE to TITLE_END
 TITLE = {"active": "#0a246a", "inactive": "#808080"}
+TITLE_END = {"active": "#a6caf0", "inactive": "#c0c0c0"}
+GRAD_W = 220     # width of the caption gradient that ends at the buttons
 
 B = 4            # border width
 T = 23           # top height: 4 border rows + 18 title rows + 1 face row
@@ -48,14 +51,24 @@ def frame_pixel(x, y, state, w=W, h=H):
     return FACE
 
 
+def lerp(c0, c1, t):
+    a = [int(c0[i:i + 2], 16) for i in (1, 3, 5)]
+    b = [int(c1[i:i + 2], 16) for i in (1, 3, 5)]
+    return "#" + "".join(f"{round(x + (y - x) * t):02x}" for x, y in zip(a, b))
+
+
 def write_xpm(path, pixels):
     """pixels: list of rows of '#rrggbb' strings."""
     h, w = len(pixels), len(pixels[0])
     colors = sorted({c for row in pixels for c in row})
-    chars = ".#+@$%&*=-;:>,<1234567890abcdefghijklmnopqrstuvwxyz"
-    cmap = {c: chars[i] for i, c in enumerate(colors)}
+    alphabet = ".#+@$%&*=-;:>,<1234567890abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
+    if len(colors) <= len(alphabet):
+        cpp, keys = 1, list(alphabet)
+    else:
+        cpp, keys = 2, [a + b for a in alphabet for b in alphabet]
+    cmap = {c: keys[i] for i, c in enumerate(colors)}
     name = path.stem.replace("-", "_")
-    lines = [f'"{w} {h} {len(colors)} 1",']
+    lines = [f'"{w} {h} {len(colors)} {cpp}",']
     lines += [f'"{cmap[c]} c {c}",' for c in colors]
     lines += ['"' + "".join(cmap[c] for c in row) + '",' for row in pixels]
     lines[-1] = lines[-1].rstrip(",")
@@ -115,11 +128,36 @@ BX, BY = 0, 6        # where the face sits in the 18x23 button pixmap
 PW = 18              # button pixmap width (2px gap after the face)
 
 
+def recolor_title(img, color):
+    """Paint the caption band of a piece in one colour."""
+    for y in range(TITLE_Y0, TITLE_Y1):
+        img[y] = [color] * len(img[y])
+    return img
+
+
+def recolor_band_edge(img, state):
+    """Top-right corner: inside the border, the caption band uses the end colour."""
+    for y in range(TITLE_Y0, TITLE_Y1):
+        for x, c in enumerate(img[y]):
+            if c == TITLE[state]:
+                img[y][x] = TITLE_END[state]
+    return img
+
+
+def gradient_piece(state):
+    """Caption piece that fades from TITLE to TITLE_END, drawn at the right end."""
+    img = piece(10, 0, GRAD_W, T, state)
+    for y in range(TITLE_Y0, TITLE_Y1):
+        img[y] = [lerp(TITLE[state], TITLE_END[state], x / (GRAD_W - 1)) for x in range(GRAD_W)]
+    return img
+
+
 def button(kind, state, mode):
     """mode: normal | prelight | pressed"""
     img = piece(10, 0, PW, T, state)  # title-bar background under the button
     if kind == "menu":
         return img  # xfwm4 draws the application icon here (show_app_icon)
+    recolor_title(img, TITLE_END[state])  # caption buttons sit where the gradient ends
     pressed = mode == "pressed"
     for y in range(BH):
         for x in range(BW):
@@ -154,9 +192,16 @@ def gen_xfwm():
     XFWM.mkdir(parents=True, exist_ok=True)
     for st in ("active", "inactive"):
         write_xpm(XFWM / f"top-left-{st}.xpm", piece(0, 0, B, T, st))
-        write_xpm(XFWM / f"top-right-{st}.xpm", piece(W - B, 0, B, T, st))
-        for i in range(1, 6):
+        # xfwm4 4.20 lays a caption out as  title-1 | title-2 | title-3 (tiled,
+        # under the text) | title-4 (at its own width, right before the buttons)
+        # | title-5 (behind the buttons). The ReactOS / Windows 2000 gradient is
+        # therefore title-4, fading into title-5's end colour at the buttons.
+        for i in range(1, 4):
             write_xpm(XFWM / f"title-{i}-{st}.xpm", piece(10, 0, 1, T, st))
+        write_xpm(XFWM / f"title-4-{st}.xpm", gradient_piece(st))
+        write_xpm(XFWM / f"title-5-{st}.xpm", recolor_title(piece(10, 0, 1, T, st), TITLE_END[st]))
+        # right frame corner continues the light end of the gradient
+        write_xpm(XFWM / f"top-right-{st}.xpm", recolor_band_edge(piece(W - B, 0, B, T, st), st))
         write_xpm(XFWM / f"left-{st}.xpm", piece(0, 50, B, 1, st))
         write_xpm(XFWM / f"right-{st}.xpm", piece(W - B, 50, B, 1, st))
         write_xpm(XFWM / f"bottom-left-{st}.xpm", piece(0, H - B, 16, B, st))
@@ -169,7 +214,7 @@ def gen_xfwm():
                 write_xpm(XFWM / f"{kind}-pressed.xpm", button(kind, st, "pressed"))
 
     (XFWM / "themerc").write_text("""\
-# ThinkClassic xfwm4 theme (generated by tools/gen_theme.py)
+# TiteClassic xfwm4 theme (generated by tools/gen_theme.py)
 active_text_color=#ffffff
 inactive_text_color=#d4d0c8
 button_offset=2
@@ -188,7 +233,7 @@ title_vertical_offset_inactive=1
 
 LOGO = """\
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
-  <!-- ThinkOS logo: a thought bubble with a spark. Original artwork. -->
+  <!-- TiteOS logo: a thought bubble with a spark. Original artwork. -->
   <defs>
     <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="#3a7bd5"/>
@@ -204,39 +249,49 @@ LOGO = """\
 
 WALLPAPER = """\
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080">
-  <!-- ThinkOS default wallpaper. Original artwork. -->
+  <!-- TiteOS default wallpaper: the classic Windows 2000 / ReactOS desktop blue.
+       Original artwork. -->
   <defs>
-    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#0b5e7a"/>
-      <stop offset="0.6" stop-color="#008080"/>
-      <stop offset="1" stop-color="#05484f"/>
+    <linearGradient id="desk" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4a7fb8"/>
+      <stop offset="0.55" stop-color="#3a6ea5"/>
+      <stop offset="1" stop-color="#1d4677"/>
     </linearGradient>
-    <radialGradient id="glow" cx="0.5" cy="0.45" r="0.5">
-      <stop offset="0" stop-color="#ffffff" stop-opacity="0.18"/>
+    <radialGradient id="glow" cx="0.5" cy="0.42" r="0.55">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.16"/>
       <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
     </radialGradient>
+    <linearGradient id="ray" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0"/>
+      <stop offset="0.5" stop-color="#ffffff" stop-opacity="0.06"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
   </defs>
-  <rect width="1920" height="1080" fill="url(#sky)"/>
+  <rect width="1920" height="1080" fill="url(#desk)"/>
   <rect width="1920" height="1080" fill="url(#glow)"/>
-  <g fill="none" stroke="#ffffff" stroke-opacity="0.07" stroke-width="2">
-    <path d="M0 820 C 400 700, 800 940, 1920 760"/>
-    <path d="M0 880 C 500 760, 900 1000, 1920 820"/>
-    <path d="M0 940 C 600 820, 1000 1060, 1920 880"/>
+  <g fill="url(#ray)">
+    <polygon points="960,420 -200,0 300,0"/>
+    <polygon points="960,420 700,0 1220,0"/>
+    <polygon points="960,420 1620,0 2120,0"/>
+    <polygon points="960,420 2120,700 2120,1080"/>
+    <polygon points="960,420 -200,700 -200,1080"/>
   </g>
-  <g transform="translate(860 380) scale(3.1)" opacity="0.92">
+  <g transform="translate(872 300) scale(2.75)">
 """ + "\n".join("    " + l for l in LOGO.splitlines()[1:-1]) + """
   </g>
-  <text x="960" y="640" font-family="DejaVu Sans, sans-serif" font-size="64"
-        font-weight="bold" fill="#ffffff" text-anchor="middle">ThinkOS</text>
+  <text x="960" y="530" font-family="Tahoma, DejaVu Sans, sans-serif" font-size="58"
+        font-weight="bold" fill="#ffffff" text-anchor="middle">TiteOS</text>
+  <text x="960" y="572" font-family="Tahoma, DejaVu Sans, sans-serif" font-size="22"
+        fill="#dfe9f5" text-anchor="middle">Windows programs, no virtual machine</text>
 </svg>
 """
 
 
 def gen_svgs():
-    icon = CHROOT / "usr/share/icons/hicolor/scalable/apps/thinkos-start.svg"
+    icon = CHROOT / "usr/share/icons/hicolor/scalable/apps/titeos-start.svg"
     icon.parent.mkdir(parents=True, exist_ok=True)
     icon.write_text(LOGO)
-    wp = CHROOT / "usr/share/backgrounds/thinkos/thinkos-default.svg"
+    wp = CHROOT / "usr/share/backgrounds/titeos/titeos-default.svg"
     wp.parent.mkdir(parents=True, exist_ok=True)
     wp.write_text(WALLPAPER)
 

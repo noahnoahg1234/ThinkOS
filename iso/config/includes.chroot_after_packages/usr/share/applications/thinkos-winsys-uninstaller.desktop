@@ -1,9 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=Add or Remove Windows Programs
-Comment=Install or remove Windows programs
-Exec=thinkos-run uninstaller
-Icon=system-software-install
-Terminal=false
-Categories=System;X-ThinkOS-Windows;
-

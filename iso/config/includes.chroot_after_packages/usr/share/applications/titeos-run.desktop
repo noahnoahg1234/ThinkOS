@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Windows Subsystem
+Comment=Run this Windows program on TiteOS
+Exec=titeos-run %f
+Icon=application-x-executable
+Terminal=false
+Categories=System;X-TiteOS-Windows;
+NoDisplay=true
+MimeType=application/x-ms-dos-executable;application/x-msdownload;application/x-msdos-program;application/vnd.microsoft.portable-executable;application/x-msi;application/x-bat;application/x-ms-shortcut;
