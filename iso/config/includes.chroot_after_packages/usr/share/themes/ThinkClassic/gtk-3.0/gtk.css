@@ -293,3 +293,11 @@ XfdesktopIconView.view {
   text-shadow: 1px 1px @text;
 }
 XfdesktopIconView.view:selected { background-color: @sel_bg; color: @sel_fg; }
+XfdesktopIconView {
+  -XfdesktopIconView-cell-text-width-proportion: 2.6;
+  -XfdesktopIconView-ellipsize-icon-labels: false;
+  -XfdesktopIconView-label-alpha: 0;
+  -XfdesktopIconView-shadow-x-offset: 1;
+  -XfdesktopIconView-shadow-y-offset: 1;
+  -XfdesktopIconView-shadow-color: #000000;
+}

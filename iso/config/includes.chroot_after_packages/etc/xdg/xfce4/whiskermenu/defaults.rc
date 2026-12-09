@@ -1,0 +1,7 @@
+favorites=firefox-esr.desktop,thunar.desktop,thinkos-windows-desktop.desktop,thinkos-windows-explorer.desktop,xfce4-terminal.desktop,org.xfce.mousepad.desktop,xfce-settings-manager.desktop
+button-title=Start
+button-icon=thinkos-start
+show-button-title=true
+show-button-icon=true
+view-mode=1
+position-categories-alternate=true

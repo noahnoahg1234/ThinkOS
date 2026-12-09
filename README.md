@@ -2,6 +2,8 @@
 
 A Linux operating system with a classic desktop and a **real-Windows subsystem**.
 
+![ThinkOS desktop: Start menu, classic taskbar, and My Computer showing Linux, Program Files, Users and Windows](docs/screenshot.png)
+
 - **Classic look:** silver 3D bevels, navy title bars, a bottom taskbar with a
   **Start** button, a clock in a sunken tray, double-click desktop icons
   ("My Computer", "My Documents", "Recycle Bin").
@@ -103,6 +105,9 @@ iso/config/includes.chroot_after_packages/   files copied into the image:
     usr/share/themes/ThinkClassic/     GTK 2/3 + xfwm4 classic theme
     etc/skel/                          default desktop, taskbar and settings for new users
 ```
+
+The Start menu (whiskermenu 2.7 in Debian 12) is configured in
+`etc/xdg/xfce4/whiskermenu/defaults.rc`. The taskbar layout is in `etc/skel/.config/xfce4/`.
 
 After editing `tools/gen_theme.py`, run `python3 tools/gen_theme.py` and commit the output.
 

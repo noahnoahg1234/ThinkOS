@@ -102,7 +102,7 @@ EOF
 
 # ---- new accounts go in /Users ----
 if [ -f "$R/etc/adduser.conf" ]; then
-    sed -i 's|^#\?DHOME=.*|DHOME=/Users|' "$R/etc/adduser.conf"
+    sed -i 's|^\(# \?\)\?DHOME=.*|DHOME=/Users|' "$R/etc/adduser.conf"
 fi
 if [ -f "$R/etc/default/useradd" ]; then
     if grep -q '^#\? *HOME=' "$R/etc/default/useradd"; then
