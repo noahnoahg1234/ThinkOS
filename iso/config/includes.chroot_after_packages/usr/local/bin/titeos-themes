@@ -70,7 +70,6 @@ def apply_wine_colors(t):
         f.write(Path(t["wine_colors"]).read_bytes())
     subprocess.run(["wine", "regedit", "/S", f.name], env=env, check=False,
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    subprocess.run(["wineserver", "-w"], env=env, check=False)
     os.unlink(f.name)
 
 
@@ -92,10 +91,11 @@ def apply(t, wallpaper=True, wine=True):
 def picker():
     import gi
     gi.require_version("Gtk", "3.0")
+    gi.require_version("GdkPixbuf", "2.0")
     from gi.repository import GdkPixbuf, Gtk
 
     win = Gtk.Window(title="Display Properties")
-    win.set_default_size(620, 520)
+    win.set_default_size(600, 620)
     win.set_icon_name("preferences-desktop-theme")
     box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin=10)
 
@@ -104,19 +104,21 @@ def picker():
     page.pack_start(Gtk.Label(label="A theme is a background, window style, colours and fonts.\n"
                                     "Windows programs use the theme's colours too.", xalign=0), False, False, 0)
 
-    store = Gtk.ListStore(GdkPixbuf.Pixbuf, str, str)
     all_themes = themes()
+    flow = Gtk.FlowBox(max_children_per_line=2, min_children_per_line=2,
+                       selection_mode=Gtk.SelectionMode.SINGLE, homogeneous=True,
+                       column_spacing=10, row_spacing=10, margin=6)
     for t in all_themes:
+        tile = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, margin=4)
         try:
-            pix = GdkPixbuf.Pixbuf.new_from_file_at_size(t["preview"], 240, 160)
-        except Exception:  # missing SVG loader: show the name only
-            pix = None
-        store.append([pix, t["label"], t["name"]])
-    view = Gtk.IconView(model=store, pixbuf_column=0, text_column=1)
-    view.set_item_width(250)
-    view.set_columns(2)
-    sw = Gtk.ScrolledWindow(vexpand=True)
-    sw.add(view)
+            pix = GdkPixbuf.Pixbuf.new_from_file_at_size(t["preview"], 210, 140)
+            tile.pack_start(Gtk.Image.new_from_pixbuf(pix), False, False, 0)
+        except Exception:  # no SVG loader: name only
+            pass
+        tile.pack_start(Gtk.Label(label=t["label"]), False, False, 0)
+        flow.add(tile)
+    sw = Gtk.ScrolledWindow(vexpand=True, hscrollbar_policy=Gtk.PolicyType.NEVER)
+    sw.add(flow)
     page.pack_start(sw, True, True, 0)
 
     desc = Gtk.Label(xalign=0, wrap=True)
@@ -129,18 +131,18 @@ def picker():
     box.pack_start(nb, True, True, 0)
 
     def selected():
-        items = view.get_selected_items()
-        return find(store[items[0]][2]) if items else None
+        items = flow.get_selected_children()
+        return all_themes[items[0].get_index()] if items else None
 
     def on_select(*_):
         t = selected()
         desc.set_text(t["description"] if t else "")
 
-    view.connect("selection-changed", on_select)
+    flow.connect("selected-children-changed", on_select)
     cur = current()
     for i, t in enumerate(all_themes):
         if t["name"] == cur:
-            view.select_path(Gtk.TreePath(i))
+            flow.select_child(flow.get_child_at_index(i))
 
     def do_apply(*_):
         t = selected()

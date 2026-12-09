@@ -75,7 +75,8 @@ write_defaults_reg() {
     theme=$(cat "${XDG_CONFIG_HOME:-$HOME/.config}/titeos/theme" 2>/dev/null || echo TiteClassic)
     colors="/usr/share/themes/$theme/titeos/wine-colors.reg"
     [ -f "$colors" ] && wine regedit /S "$colors" >/dev/null 2>&1
-    wineserver -w
+    # no "wineserver -w" here: it would wait for every running Windows program
+    return 0
 }
 
 do_init() {
@@ -88,7 +89,8 @@ do_init() {
     # C:\Users\<you> is your real home folder, like on Windows
     [ -e "$c/users/$USER" ] || ln -s "$HOME" "$c/users/$USER"
     WINEDLLOVERRIDES="mscoree=;mshtml=" wineboot --init >/dev/null 2>&1
-    wineserver -w
+    # let first-time setup finish; bounded, in case Windows programs are running
+    timeout 120 wineserver -w
     write_defaults_reg
     if [ -f "${XDG_CONFIG_HOME:-$HOME/.config}/titeos/winsys-settings.json" ]; then
         titeos-winsys-settings --apply >/dev/null 2>&1 || true

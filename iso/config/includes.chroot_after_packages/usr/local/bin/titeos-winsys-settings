@@ -299,7 +299,6 @@ def apply(st):
                                  text=True).stdout.strip() or reg
         subprocess.run(["wine", "regedit", "/S", winpath], env=wine_env(), check=False,
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        subprocess.run(["wineserver", "-w"], env=wine_env(), check=False)
     finally:
         os.unlink(reg)
 
@@ -335,7 +334,6 @@ def set_dll_override(name, mode):
         f.write(text)
     subprocess.run(["wine", "regedit", "/S", f.name], env=wine_env(), check=False,
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    subprocess.run(["wineserver", "-w"], env=wine_env(), check=False)
     os.unlink(f.name)
 
 

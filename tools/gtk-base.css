@@ -284,7 +284,7 @@ XfdesktopIconView.view {
 }
 XfdesktopIconView.view:selected { background-color: @sel_bg; color: @sel_fg; }
 XfdesktopIconView {
-  -XfdesktopIconView-cell-text-width-proportion: 2.6;
+  -XfdesktopIconView-cell-text-width-proportion: 3.2;
   -XfdesktopIconView-ellipsize-icon-labels: false;
   -XfdesktopIconView-label-alpha: 0;
   -XfdesktopIconView-shadow-x-offset: 1;

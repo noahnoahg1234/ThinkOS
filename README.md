@@ -23,6 +23,11 @@ with no virtual machine.
   | Flat (10/11 style) | flat white captions, accent blue, dark taskbar |
 
   Original artwork, drawn by `tools/gen_theme.py`; no Microsoft theme files are used.
+
+  | Blue (XP style) | Flat (10/11 style) |
+  |---|---|
+  | ![Blue theme with the theme picker](docs/theme-blue.png) | ![Flat theme with Notepad and the Start menu](docs/theme-flat.png) |
+
   `titeos-themes --apply TiteBlue` switches themes from a terminal.
 - **C:\\-style folders at the top of the disk:**
 
