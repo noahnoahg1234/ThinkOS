@@ -67,7 +67,9 @@ mkdir -p "$DXVK_STATE_CACHE_PATH" "$VKD3D_SHADER_CACHE_PATH" "$__GL_SHADER_DISK_
 { [ "$hud" = 1 ] || [ "${TITEOS_MANGOHUD:-0}" = 1 ]; } && export MANGOHUD=1
 
 launch=()
-command -v gamemoderun >/dev/null && [ "${TITEOS_GAMEMODE:-1}" = 1 ] && launch+=(gamemoderun)
+# Debian installs gamemoderun in /usr/games, which is not on every PATH
+gamemoderun=$(command -v gamemoderun || echo /usr/games/gamemoderun)
+[ -x "$gamemoderun" ] && [ "${TITEOS_GAMEMODE:-1}" = 1 ] && launch+=("$gamemoderun")
 
 # run_wine ARGS...: wine with the launch wrappers, an optional log file, and
 # afterwards new Start-menu shortcuts are pointed at titeos-run

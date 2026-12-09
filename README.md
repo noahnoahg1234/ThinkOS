@@ -125,6 +125,15 @@ The live user is `titeos` and it logs in automatically. The live password, for `
 
 GitHub Actions builds the ISO on every push to `main` and uploads it as a workflow artifact.
 
+### Testing
+
+After a build, `sudo tests/run-image-tests.sh` runs about 55 checks inside the built
+image as a fresh user under a virtual X server. They cover the folder layout,
+permissions, `C:\Windows`, DXVK with real 64- and 32-bit Direct3D 11 programs,
+GameMode, runtime detection, Windows Settings reaching the registry, switching every
+theme, the dialogs and the menu entries. It prints PASS/FAIL per check. The Direct3D
+checks need the MinGW cross compilers (`gcc-mingw-w64`).
+
 ## Project layout
 
 ```
