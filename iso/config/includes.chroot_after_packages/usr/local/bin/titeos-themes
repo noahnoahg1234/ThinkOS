@@ -14,7 +14,6 @@ import os
 import shutil
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 INDEX = Path("/usr/share/titeos/themes.json")
@@ -62,15 +61,17 @@ def backdrop_props():
 
 
 def apply_wine_colors(t):
-    """Windows system colours for the user's Windows Subsystem, if it is set up."""
+    """Windows system colours for the user's Windows Subsystem, if it is set up.
+
+    Runs in the background: if Wine is busy (first-time setup, a program
+    starting), the import waits for it without holding up the desktop.
+    """
     if not (PREFIX / "system.reg").exists() or not shutil.which("wine"):
         return
     env = dict(os.environ, WINEPREFIX=str(PREFIX), WINEDEBUG="-all")
-    with tempfile.NamedTemporaryFile("wb", suffix=".reg", delete=False) as f:
-        f.write(Path(t["wine_colors"]).read_bytes())
-    subprocess.run(["wine", "regedit", "/S", f.name], env=env, check=False,
-                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    os.unlink(f.name)
+    subprocess.Popen(["wine", "regedit", "/S", t["wine_colors"]], env=env,
+                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                     stderr=subprocess.DEVNULL, start_new_session=True)
 
 
 def apply(t, wallpaper=True, wine=True):

@@ -39,18 +39,18 @@ type_text() {
             " ") k=spc ;; "-") k=minus ;; "_") k=shift-minus ;; ".") k="dot" ;; "/") k=slash ;;
             ";") k=semicolon ;; ":") k=shift-semicolon ;; "&") k=shift-7 ;; ">") k=shift-dot ;;
             "|") k=shift-backslash ;; "=") k=equal ;; "'") k=apostrophe ;; '"') k=shift-apostrophe ;;
-            "\\") k=backslash ;; ",") k=comma ;;
+            "\\") k=backslash ;; ",") k=comma ;; "!") k=shift-1 ;; "?") k=shift-slash ;;
             *) echo "cannot type '$c'" >&2; continue ;;
         esac
         mon "sendkey $k"
     done
 }
 
-# is the classic silver taskbar on screen?
+# is the desktop up? The taskbar (classic silver, 1280x800 screen) is at the bottom
 desktop_up() {
     mon "screendump $OUT/probe.ppm"; sleep 1
     local px
-    px=$(convert "$OUT/probe.ppm" -format '%[pixel:p{60,%[fx:h-12]}]' info: 2>/dev/null || true)
+    px=$(convert "$OUT/probe.ppm" -format '%[pixel:p{60,788}]' info: 2>/dev/null || true)
     [[ "$px" == *"212,208,200"* ]]
 }
 
@@ -59,8 +59,9 @@ sleep 8
 shot 01-boot-menu
 mon "sendkey ret"
 
-for _ in $(seq 120); do
+for i in $(seq 120); do
     desktop_up && break
+    (( i % 6 == 0 )) && log "waiting for the desktop"
     sleep 5
 done
 desktop_up || { shot 99-timeout; echo "desktop did not appear" >&2; exit 1; }

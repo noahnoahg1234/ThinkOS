@@ -88,7 +88,8 @@ do_init() {
     ln -sfn /Users/Public "$c/users/Public"
     # C:\Users\<you> is your real home folder, like on Windows
     [ -e "$c/users/$USER" ] || ln -s "$HOME" "$c/users/$USER"
-    WINEDLLOVERRIDES="mscoree=;mshtml=" wineboot --init >/dev/null 2>&1
+    # no display for first-time setup: it would show Wine's own "updating" popup
+    env -u DISPLAY -u WAYLAND_DISPLAY WINEDLLOVERRIDES="mscoree=;mshtml=" wineboot --init >/dev/null 2>&1
     # let first-time setup finish; bounded, in case Windows programs are running
     timeout 120 wineserver -w
     write_defaults_reg
@@ -279,8 +280,8 @@ cmd_fix_shortcuts() {
 cmd_status() {
     echo "Windows prefix : $WINEPREFIX $(prefix_ready && echo '(ready)' || echo '(not set up yet)')"
     echo "Engine         : $(cat "$STATE/wine-version" 2>/dev/null)"
-    echo "Native DLLs    : $(tr '\n' ' ' < "$STATE/native-dlls" 2>/dev/null)"
-    echo "Imported DLLs  : $(tr '\n' ' ' < "$STATE/imported-dlls" 2>/dev/null)"
+    echo "Native DLLs    : $(tr '\n' ' ' 2>/dev/null < "$STATE/native-dlls")"
+    echo "Imported DLLs  : $(tr '\n' ' ' 2>/dev/null < "$STATE/imported-dlls")"
     echo "Components     : $(installed_verbs | tr '\n' ' ')"
     echo "Vulkan GPU     : $(vulkaninfo --summary 2>/dev/null | awk -F= '/deviceName/ {gsub(/^ +/,"",$2); print $2; exit}')"
     echo "Proton (umu)   : $(command -v umu-run || echo 'not installed: titeos-winsys proton')"
