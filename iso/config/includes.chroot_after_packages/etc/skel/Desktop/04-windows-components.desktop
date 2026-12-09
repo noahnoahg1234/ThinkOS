@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Windows Components
+Exec=thinkos-winsys components
+Icon=applications-system
+Terminal=false

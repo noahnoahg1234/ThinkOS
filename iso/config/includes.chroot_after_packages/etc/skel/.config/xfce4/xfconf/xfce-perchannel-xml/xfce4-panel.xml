@@ -35,8 +35,9 @@
       <property name="favorites" type="array">
         <value type="string" value="firefox-esr.desktop"/>
         <value type="string" value="thunar.desktop"/>
-        <value type="string" value="thinkos-windows-desktop.desktop"/>
-        <value type="string" value="thinkos-windows-explorer.desktop"/>
+        <value type="string" value="thinkos-winsys-components.desktop"/>
+        <value type="string" value="thinkos-winsys-uninstaller.desktop"/>
+        <value type="string" value="thinkos-winsys-cmd.desktop"/>
         <value type="string" value="xfce4-terminal.desktop"/>
         <value type="string" value="org.xfce.mousepad.desktop"/>
         <value type="string" value="xfce-settings-manager.desktop"/>

@@ -1,6 +1,7 @@
 # ThinkOS
 
-A Linux operating system with a classic desktop and a **real-Windows subsystem**.
+A Linux operating system with a classic desktop that **runs Windows programs directly**,
+with no virtual machine.
 
 ![ThinkOS desktop: Start menu, classic taskbar, and My Computer showing Linux, Program Files, Users and Windows](docs/screenshot.png)
 
@@ -9,73 +10,66 @@ A Linux operating system with a classic desktop and a **real-Windows subsystem**
   ("My Computer", "My Documents", "Recycle Bin").
 - **C:\\-style folders at the top of the disk:**
 
-  | Folder           | What's in it |
-  |------------------|--------------|
-  | `/Users`         | everyone's home folders (`/home` points here) |
-  | `/Program Files` | third-party applications (`/opt` points here) |
-  | `/Windows`       | the real-Windows subsystem: Windows VM disk, installers, tools, plus `Fonts`, `Temp`, `System32` shortcuts |
-  | `/Linux`         | shortcuts to the standard Linux folders (`bin`, `etc`, `usr`, `var` …) |
+  | Folder                 | What's in it | Windows programs see it as |
+  |------------------------|--------------|----------------------------|
+  | `/Users`               | everyone's home folders (`/home` points here) | `C:\Users` |
+  | `/Program Files`       | applications (`/opt` points here) | `C:\Program Files` |
+  | `/Program Files (x86)` | 32-bit Windows applications | `C:\Program Files (x86)` |
+  | `/Windows`             | a complete Windows system folder: `system32`, `syswow64`, `Fonts`, `inf`, `winsxs` … | `C:\Windows` |
+  | `/Linux`               | shortcuts to the standard Linux folders (`bin`, `etc`, `usr`, `var` …) | |
 
   The standard Linux folders stay where they are (programs need them there).
-  A `/.hidden` file hides them in file managers that read it, so the top of the disk
-  shows the four folders above.
-- **Genuine Windows, not Wine.** ThinkOS runs real Microsoft Windows 10/11 in a
-  hardware-accelerated KVM virtual machine (UEFI, Secure Boot, TPM 2.0). Windows
-  programs then open **as ordinary windows on the ThinkOS desktop** through RDP
-  RemoteApp, and double-clicking a `.exe` or `.msi` opens it in Windows.
+  A `/.hidden` file hides them in file managers that read it.
+- **ThinkOS Windows Subsystem:** double-click a `.exe` or `.msi` and it runs as a normal
+  window. Details below.
 
-Based on Debian 12 "bookworm" with XFCE, built with `live-build` as a bootable live ISO
+Based on Debian 13 "trixie" with XFCE, built with `live-build` as a bootable live ISO
 that includes an installer (Calamares).
 
-## About "real Windows"
+## The Windows Subsystem
 
-ThinkOS does **not** include Windows. Windows is Microsoft's software: you supply your
-own installer `.iso` (Microsoft offers it as a free download) and a license.
-ReactOS takes a different route: it re-implements Windows from scratch. Wine translates
-Windows calls to Linux. ThinkOS runs the actual Windows code, unmodified, in a
-virtual machine. It costs some RAM and disk, and in return everything that runs
-on Windows runs here.
+There are only two ways to run Windows programs on another operating system: run
+Windows itself (in a VM, or by rebooting), or re-implement the Windows API. ReactOS,
+Wine, Proton and CrossOver all take the second route, and ThinkOS does too. It builds
+on the same open-source core they share (Wine 10) and adds what Proton and CrossOver
+add on top of it:
 
-What you need:
+| Layer | What it does |
+|-------|--------------|
+| **A real `C:\Windows`** | `/Windows` holds a full Windows system tree with about 800 system DLLs, shared by every user. Programs install into the real `/Program Files`, and your home folder *is* `C:\Users\<you>`. |
+| **Proton graphics stack** | Direct3D 8/9/10/11 run on **DXVK** and Direct3D 12 on **VKD3D-Proton** (Direct3D translated to Vulkan, as in Valve's Proton), with shader caches, **GameMode**, Proton's audio-latency setting and SteamOS's `vm.max_map_count`. Add `--hud` for a **MangoHud** FPS overlay. |
+| **Genuine Microsoft components, automatically** | Before a program starts, ThinkOS reads its import table, like Windows' own loader. If it links against the Visual C++ runtimes, D3DX9/10/11, the DirectX shader compiler, XACT, PhysX, .NET Framework 4.8 / .NET 8–9, or XNA and doesn't ship them, ThinkOS offers to install the **real Microsoft redistributables**, downloaded from Microsoft. |
+| **Import from your own Windows** | *Windows Components → import* takes a Windows `.iso`, `install.wim`, or a Windows drive or folder. It copies the genuine **fonts** (Segoe UI, Calibri, …) and a set of Microsoft DLLs that work natively on top of Wine (DirectX shader compilers, D3DX, XInput, MSXML6, RichEdit, MFC42, GDI+) into `C:\Windows`. |
+| **Proton for games** | Right-click a game's `.exe` → *Open With* → **Proton (games)**. This runs it with the latest GE-Proton through Valve's container runtime (umu-launcher), including Proton's per-game fixes. |
 
-- A CPU with virtualization turned on (Intel VT-x / AMD-V) in the BIOS/UEFI settings.
-- 8 GB of RAM or more, and about 64 GB of free disk for Windows.
-- **Windows Pro, Enterprise or Education** for single apps in their own windows
-  (RemoteApp). Windows Home can't accept Remote Desktop: it still works, but only
-  as a full desktop in a console window (`Windows (console)`).
-- Use an **installed** ThinkOS for the Windows VM. In the live session everything is
-  held in RAM.
+What to expect: most applications and DirectX 9–12 games work well. Games with
+kernel-level anti-cheat work only if their developer allows Proton. Windows drivers
+can't be loaded.
 
-## Using Windows on ThinkOS
+### Using it
 
-1. Put your Windows `.iso` in `/Windows/Installers` (or anywhere).
-2. Double-click **Windows Setup** on the desktop. Choose the `.iso`, a disk size and
-   the amount of memory. The Windows installer opens in a window. Install as usual and
-   **create an account with a password**.
-3. In Windows, open the **THINKOS_TOOLS** CD drive. Right-click
-   `enable-remoteapp.bat` and choose **Run as administrator**. Restart Windows.
-4. Double-click **Windows Desktop** and enter your Windows user name and password.
+| You want to… | Do this |
+|---|---|
+| Run a program or installer | Double-click the `.exe` / `.msi`, or `thinkos-run setup.exe` |
+| Run a game with Proton | Right-click → Open With → *Proton (games)*, or `thinkos-run --proton game.exe` |
+| Show an FPS overlay | `thinkos-run --hud game.exe` |
+| Install Microsoft runtimes yourself | Start → *Windows Components* |
+| Import fonts and DLLs from your Windows | Start → *Windows Components* → import, or `thinkos-winsys import Win11.iso` |
+| Uninstall a Windows program | Start → *Add or Remove Windows Programs* |
+| Command Prompt, Registry Editor, Task Manager | In the Start menu |
+| Change the Windows version or per-program DLLs | Start → *Windows Settings* |
+| See what's installed | `thinkos-winsys status` |
 
-From then on:
+Installed Windows programs appear in the Start menu by themselves.
 
-| You want to…                          | Do this |
-|---------------------------------------|---------|
-| Open a Windows program in its own window | Start → *Windows File Explorer*, or `thinkos-windows app notepad`, or `thinkos-windows app "C:\Program Files\App\app.exe"` |
-| Run a downloaded `.exe` / `.msi`         | Double-click it anywhere under `/Users` |
-| See the whole Windows desktop            | **Windows Desktop** icon, or `thinkos-windows desktop` |
-| Shut Windows down                        | Start → *Shut Down Windows*, or `thinkos-windows stop` |
-| Change the saved Windows password        | `thinkos-windows credentials` |
-
-Windows starts automatically (headless) the first time you open a Windows program,
-and while connected, your ThinkOS `/Users` folder appears in Windows as
-`\\tsclient\Users`.
-
-The Windows user name and password are saved in `~/.config/thinkos/windows.conf`,
-readable only by you.
+Each user's registry lives in `~/.local/share/thinkos/winsys`. `C:\Windows` and
+`C:\Program Files` are shared, and writable for members of the `users` group (every
+account is added to it).
+After a Wine upgrade, an administrator runs `sudo thinkos-winsys-build`.
 
 ## Building the ISO
 
-You need Docker, or a Debian 12 machine with `live-build` (run as root).
+You need Docker, or a Debian 13 machine with `live-build` (run as root).
 
 ```sh
 ./build.sh          # → iso/thinkos-amd64.hybrid.iso
@@ -92,22 +86,24 @@ GitHub Actions builds the ISO on every push to `main` and uploads it as a workfl
 
 ```
 build.sh                    build wrapper (Docker or native live-build)
-Dockerfile.build            Debian 12 + live-build build environment
+Dockerfile.build            Debian 13 + live-build build environment
 tools/gen_theme.py          draws the window-frame pieces, buttons, wallpaper and logo
-iso/auto/config             live-build options (bookworm, amd64, hybrid ISO, boot options)
+iso/auto/config             live-build options (trixie, amd64, hybrid ISO, boot options)
 iso/config/package-lists/   packages in the image
-iso/config/hooks/normal/    build-time scripts: folder layout, icons/wallpaper, branding
+iso/config/hooks/normal/    build-time scripts: Wine/DXVK + i386 packages, folder layout,
+                            building C:\\Windows, icons/wallpaper, branding
 iso/config/includes.chroot_after_packages/   files copied into the image:
     usr/local/sbin/thinkos-layout      creates /Users /Program Files /Windows /Linux
-    usr/local/bin/thinkos-windows      the real-Windows subsystem (QEMU/KVM + FreeRDP)
+    usr/local/sbin/thinkos-winsys-build  builds C:\\Windows in /Windows, installs DXVK/VKD3D-Proton
+    usr/local/bin/thinkos-run          runs a Windows program (Proton-style environment)
+    usr/local/bin/thinkos-winsys       per-user setup, components, import, Proton
+    usr/local/lib/thinkos/winsys-detect  reads a program's imports to find Microsoft runtimes
     usr/local/bin/thinkos-firstlogin   per-user first-login setup
-    usr/local/share/thinkos/windows-tools/   files used inside Windows (enable-remoteapp.bat/.reg)
     usr/share/themes/ThinkClassic/     GTK 2/3 + xfwm4 classic theme
     etc/skel/                          default desktop, taskbar and settings for new users
 ```
 
-The Start menu (whiskermenu 2.7 in Debian 12) is configured in
-`etc/xdg/xfce4/whiskermenu/defaults.rc`. The taskbar layout is in `etc/skel/.config/xfce4/`.
+The taskbar and Start menu are configured in `etc/skel/.config/xfce4/`.
 
 After editing `tools/gen_theme.py`, run `python3 tools/gen_theme.py` and commit the output.
 
@@ -117,5 +113,6 @@ The ThinkClassic theme, window frames, buttons, wallpaper and logo are original 
 drawn by `tools/gen_theme.py` and `gtk.css`. The build downloads the third-party
 [Chicago95](https://github.com/grassmunk/Chicago95) retro icon set (GPL-3.0/MIT). If
 that download fails, it falls back to `elementary-xfce` icons.
-ThinkOS is not affiliated with Microsoft. "Windows" refers to the software you install
-yourself.
+ThinkOS is not affiliated with Microsoft and ships no Microsoft files. Microsoft
+redistributables are downloaded from Microsoft when you choose to install them. Import
+files only from a Windows copy you have a license for.

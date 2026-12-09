@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Windows Task Manager
+Comment=Windows programs and processes
+Exec=thinkos-run taskmgr
+Icon=utilities-system-monitor
+Terminal=false
+Categories=System;X-ThinkOS-Windows;
+

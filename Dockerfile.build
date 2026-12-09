@@ -1,5 +1,5 @@
-# Build environment for the ThinkOS ISO: Debian 12 with live-build.
-FROM debian:bookworm
+# Build environment for the ThinkOS ISO: Debian 13 with live-build.
+FROM debian:trixie
 RUN apt-get update && \
     DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
         live-build debootstrap squashfs-tools xorriso isolinux syslinux-common \

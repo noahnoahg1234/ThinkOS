@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Registry Editor
+Comment=Edit the Windows registry
+Exec=thinkos-run regedit
+Icon=preferences-desktop
+Terminal=false
+Categories=System;X-ThinkOS-Windows;
+

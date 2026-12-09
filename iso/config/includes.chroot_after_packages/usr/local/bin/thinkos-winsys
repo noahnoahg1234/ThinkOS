@@ -1,0 +1,273 @@
+#!/bin/bash
+# thinkos-winsys: manage the ThinkOS Windows Subsystem for the current user.
+#
+#   thinkos-winsys init [--quiet]     set up your Windows environment (automatic)
+#   thinkos-winsys components         choose Microsoft components to install
+#   thinkos-winsys install VERB...    install components (winetricks verbs)
+#   thinkos-winsys import [SOURCE]    import fonts and DLLs from a Windows copy you own
+#                                     (Windows .iso, install.wim/.esd, or a Windows folder/drive)
+#   thinkos-winsys proton             download Proton (GE-Proton via umu) for games
+#   thinkos-winsys settings           Windows settings (Windows version, DLLs, drives)
+#   thinkos-winsys repair             re-run Windows setup for your account
+#   thinkos-winsys status
+#
+# Windows programs see:  C:\Windows = /Windows   C:\Program Files = /Program Files
+#                        C:\Users\<you> = your home folder   Z:\ = the whole disk
+set -uo pipefail
+
+export WINEPREFIX="${THINKOS_WINEPREFIX:-$HOME/.local/share/thinkos/winsys}"
+export WINEDEBUG="${WINEDEBUG:--all}"
+WIN=/Windows
+STATE="$WIN/.thinkos"
+CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/thinkos"
+
+# DLLs genuinely taken from Windows that work well on top of Wine.
+# Core system DLLs (kernel32, ntdll, user32 ...) must stay Wine's.
+IMPORT_DLLS="d3dcompiler_46 d3dcompiler_47 d3dx9_43 d3dx10_43 d3dx11_43 xinput1_3
+msxml6 riched20 msftedit mfc42 mfc42u gdiplus"
+# copied alongside, but loaded by the DLLs above rather than overridden
+IMPORT_SUPPORT="msxml6r"
+
+# ---------------------------------------------------------------- UI helpers
+gui() { [ ! -t 0 ] && [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] && command -v zenity >/dev/null; }
+say() { if gui; then zenity --info --title="Windows Subsystem" --width=460 --text="$*" 2>/dev/null; else printf '%s\n' "$*"; fi; }
+die() { if gui; then zenity --error --title="Windows Subsystem" --width=460 --text="$*" 2>/dev/null; else printf 'thinkos-winsys: %s\n' "$*" >&2; fi; exit 1; }
+
+# busy TITLE COMMAND...   run a command behind a progress dialog
+busy() {
+    local title="$1"; shift
+    if gui; then
+        ( "$@" > "$CACHE/last.log" 2>&1; echo $? > "$CACHE/last.rc" ) |
+            zenity --progress --pulsate --auto-close --no-cancel --title="Windows Subsystem" \
+                   --width=420 --text="$title" 2>/dev/null
+        return "$(cat "$CACHE/last.rc" 2>/dev/null || echo 1)"
+    else
+        echo "$title"
+        "$@"
+    fi
+}
+
+# ---------------------------------------------------------------- init
+prefix_ready() { [ -f "$WINEPREFIX/system.reg" ] && [ -L "$WINEPREFIX/drive_c/windows" ]; }
+
+write_defaults_reg() {
+    local reg="$CACHE/thinkos-defaults.reg"
+    {
+        printf 'Windows Registry Editor Version 5.00\r\n\r\n'
+        printf '[HKEY_CURRENT_USER\\Software\\Wine\\DllOverrides]\r\n'
+        cat "$STATE/native-dlls" "$STATE/imported-dlls" 2>/dev/null | while read -r dll; do
+            [ -n "$dll" ] && printf '"%s"="native,builtin"\r\n' "$dll"
+        done
+        # nicer font rendering, Windows 10 identity, no Wine debugger popups
+        printf '\r\n[HKEY_CURRENT_USER\\Control Panel\\Desktop]\r\n'
+        printf '"FontSmoothing"="2"\r\n"FontSmoothingType"=dword:00000002\r\n"FontSmoothingGamma"=dword:00000578\r\n'
+        printf '\r\n[HKEY_CURRENT_USER\\Software\\Wine]\r\n"Version"="win10"\r\n'
+        printf '\r\n[HKEY_LOCAL_MACHINE\\Software\\Microsoft\\Windows NT\\CurrentVersion\\AeDebug]\r\n"Auto"="0"\r\n'
+        printf '\r\n[HKEY_CURRENT_USER\\Software\\Wine\\WineDbg]\r\n"ShowCrashDialog"=dword:00000000\r\n'
+    } > "$reg"
+    wine regedit /S "$(winepath -w "$reg" 2>/dev/null)" >/dev/null 2>&1
+    wineserver -w
+}
+
+do_init() {
+    mkdir -p "$WINEPREFIX/drive_c/users" "$CACHE"
+    local c="$WINEPREFIX/drive_c"
+    ln -sfn "$WIN" "$c/windows"
+    ln -sfn "/Program Files" "$c/Program Files"
+    ln -sfn "/Program Files (x86)" "$c/Program Files (x86)"
+    ln -sfn /Users/Public "$c/users/Public"
+    # C:\Users\<you> is your real home folder, like on Windows
+    [ -e "$c/users/$USER" ] || ln -s "$HOME" "$c/users/$USER"
+    WINEDLLOVERRIDES="mscoree=;mshtml=" wineboot --init >/dev/null 2>&1
+    wineserver -w
+    write_defaults_reg
+    # keep Windows' AppData folder out of sight in your home folder, as on Windows
+    grep -qx AppData "$HOME/.hidden" 2>/dev/null || echo AppData >> "$HOME/.hidden"
+    cat "$STATE/wine-version" > "$WINEPREFIX/.thinkos-version" 2>/dev/null || true
+}
+
+cmd_init() {
+    if prefix_ready && cmp -s "$STATE/wine-version" "$WINEPREFIX/.thinkos-version" 2>/dev/null; then
+        return 0
+    fi
+    [ -d "$WIN/system32" ] || die "C:\\Windows has not been built. Ask an administrator to run: sudo thinkos-winsys-build"
+    if [ "${1:-}" = --quiet ]; then
+        do_init >/dev/null 2>&1
+    else
+        busy "Preparing Windows programs for first use…" do_init || die "Windows setup failed. Details: $CACHE/last.log"
+    fi
+}
+
+# ---------------------------------------------------------------- components
+installed_verbs() { cat "$WINEPREFIX/winetricks.log" 2>/dev/null; }
+
+cmd_install() {
+    [ $# -gt 0 ] || die "Usage: thinkos-winsys install VERB..."
+    cmd_init
+    local todo=() v
+    for v in "$@"; do installed_verbs | grep -qx "$v" || todo+=("$v"); done
+    [ ${#todo[@]} -gt 0 ] || return 0
+    busy "Installing Microsoft components: ${todo[*]}
+(downloaded from Microsoft, this can take a few minutes)" \
+        winetricks --unattended "${todo[@]}" \
+        || die "Could not install ${todo[*]}. Details: $CACHE/last.log"
+}
+
+cmd_components() {
+    cmd_init
+    local rows=() v desc
+    while IFS='|' read -r v desc; do
+        if installed_verbs | grep -qx "$v"; then rows+=(TRUE "$v" "$desc (installed)")
+        else rows+=(FALSE "$v" "$desc"); fi
+    done <<'EOF'
+vcrun2022|Visual C++ 2015-2022 runtime (most modern apps and games)
+vcrun2019|Visual C++ 2019 runtime
+vcrun2013|Visual C++ 2013 runtime
+vcrun2012|Visual C++ 2012 runtime
+vcrun2010|Visual C++ 2010 runtime
+vcrun2008|Visual C++ 2008 runtime
+vcrun2005|Visual C++ 2005 runtime
+d3dx9|DirectX 9 runtime (D3DX9, older games)
+d3dx10|DirectX 10 runtime (D3DX10)
+d3dx11_43|DirectX 11 runtime (D3DX11)
+d3dcompiler_47|DirectX shader compiler
+xact|DirectX audio (XACT)
+dotnet48|.NET Framework 4.8
+dotnetdesktop8|.NET 8 Desktop Runtime
+dotnetdesktop9|.NET 9 Desktop Runtime
+xna40|XNA Framework 4.0 (indie games)
+physx|NVIDIA PhysX
+corefonts|Microsoft core fonts
+vb6run|Visual Basic 6 runtime
+EOF
+    if ! gui; then
+        printf '%s  %-16s %s\n' "${rows[@]}"; return 0
+    fi
+    local choice
+    choice=$(zenity --list --checklist --title="Windows Components" --width=620 --height=560 \
+        --text="Genuine Microsoft components, downloaded from Microsoft.\nPrograms ask for what they need automatically; install extras here." \
+        --column="" --column="Component" --column="Description" --hide-column=2 --print-column=2 --separator=" " \
+        "${rows[@]}" 2>/dev/null) || exit 0
+    # shellcheck disable=SC2086
+    [ -n "$choice" ] && cmd_install $choice
+    if zenity --question --title="Windows Components" --width=420 \
+        --text="Do you also want to import fonts and system files from a Windows copy you own?" 2>/dev/null; then
+        cmd_import
+    fi
+}
+
+# ---------------------------------------------------------------- import
+# import_from_tree ROOT   ROOT contains Windows/System32 (a Windows drive, folder or extracted image)
+import_from_tree() {
+    local root="$1" sys wow fonts n=0 f dll
+    sys=$(find "$root" -maxdepth 2 -ipath '*/windows/system32' -type d | head -1)
+    wow=$(find "$root" -maxdepth 2 -ipath '*/windows/syswow64' -type d | head -1)
+    fonts=$(find "$root" -maxdepth 2 -ipath '*/windows/fonts' -type d | head -1)
+    [ -n "$sys" ] || die "No Windows\\System32 folder was found in $root"
+    [ -w "$WIN/system32" ] || die "You cannot write to $WIN. Your account needs to be in the \"users\" group."
+    if [ -n "$fonts" ]; then
+        for f in "$fonts"/*.[tT][tT][fFcC] "$fonts"/*.[oO][tT][fF]; do
+            [ -f "$f" ] || continue
+            cp -n "$f" "$WIN/Fonts/" 2>/dev/null && n=$((n + 1))
+        done
+    fi
+    local imported=0
+    for dll in $IMPORT_DLLS $IMPORT_SUPPORT; do
+        f=$(find "$sys" -maxdepth 1 -iname "$dll.dll" | head -1)
+        [ -n "$f" ] || continue
+        # 64-bit Windows: System32 holds 64-bit DLLs, SysWOW64 the 32-bit ones
+        if [ -n "$wow" ]; then
+            install -m 664 "$f" "$WIN/system32/$dll.dll"
+            f=$(find "$wow" -maxdepth 1 -iname "$dll.dll" | head -1)
+            [ -n "$f" ] && install -m 664 "$f" "$WIN/syswow64/$dll.dll"
+        else
+            install -m 664 "$f" "$WIN/syswow64/$dll.dll"
+        fi
+        case " $IMPORT_SUPPORT " in *" $dll "*) continue ;; esac
+        grep -qx "$dll" "$STATE/imported-dlls" 2>/dev/null || echo "$dll" >> "$STATE/imported-dlls"
+        imported=$((imported + 1))
+    done
+    fc-cache -f "$WIN/Fonts" >/dev/null 2>&1 || true
+    write_defaults_reg
+    echo "Imported $n fonts and $imported system DLLs."
+}
+
+import_from_image() {  # .iso / install.wim / install.esd
+    local src="$1" tmp wim idx
+    tmp=$(mktemp -d "$CACHE/import.XXXXXX")
+    case "${src,,}" in
+        *.iso)
+            7z e -y -o"$tmp" "$src" 'sources/install.wim' 'sources/install.esd' >/dev/null 2>&1
+            wim=$(find "$tmp" -maxdepth 1 -iname 'install.*' | head -1) ;;
+        *) wim="$src" ;;
+    esac
+    [ -n "$wim" ] && [ -f "$wim" ] || { rm -rf "$tmp"; die "This disc image has no Windows installation image (sources/install.wim)."; }
+    idx=$(wimlib-imagex info "$wim" 2>/dev/null | awk '/^Image Count:/ {print $3}')
+    local paths=(/Windows/Fonts)
+    # a wildcard in each path lets --nullglob skip DLLs this Windows version lacks
+    for d in $IMPORT_DLLS $IMPORT_SUPPORT; do paths+=("/Windows/System32/$d.dl[l]" "/Windows/SysWOW64/$d.dl[l]"); done
+    mkdir -p "$tmp/root"
+    WIMLIB_IMAGEX_IGNORE_CASE=1 wimlib-imagex extract "$wim" "${idx:-1}" "${paths[@]}" --dest-dir="$tmp/root" \
+        --preserve-dir-structure --nullglob --no-acls --no-attributes >/dev/null 2>&1 \
+        || { rm -rf "$tmp"; die "Could not read the Windows installation image."; }
+    import_from_tree "$tmp/root"
+    rm -rf "$tmp"
+}
+
+cmd_import() {
+    cmd_init
+    local src="${1:-}"
+    if [ -z "$src" ] && gui; then
+        src=$(zenity --file-selection --title="Choose a Windows .iso (or cancel to pick a Windows drive or folder)" \
+              --file-filter="Windows images | *.iso *.ISO *.wim *.esd" 2>/dev/null) \
+          || src=$(zenity --file-selection --directory --title="Choose a Windows drive or folder (the one that contains Windows)" 2>/dev/null) \
+          || exit 0
+    fi
+    [ -n "$src" ] || die "Usage: thinkos-winsys import WINDOWS.iso|install.wim|/path/to/windows-drive"
+    local out
+    if [ -d "$src" ]; then
+        out=$(busy "Importing fonts and system files from Windows…" import_from_tree "$src" && cat "$CACHE/last.log")
+    else
+        out=$(busy "Importing fonts and system files from Windows…" import_from_image "$src" && cat "$CACHE/last.log")
+    fi || die "Import failed. Details: $CACHE/last.log"
+    say "${out:-Done.}
+
+Only use files from a Windows copy you have a license for."
+}
+
+# ---------------------------------------------------------------- proton
+cmd_proton() {
+    command -v umu-run >/dev/null && { say "Proton is ready. Games: right-click a .exe, Open With, Run with Proton."; return 0; }
+    local dest="$HOME/.local/share/thinkos/umu" api="https://api.github.com/repos/Open-Wine-Components/umu-launcher/releases/latest" url
+    url=$(wget -q -O- "$api" | python3 -c '
+import json,sys
+print(next(a["browser_download_url"] for a in json.load(sys.stdin)["assets"] if a["name"].endswith("zipapp.tar")))' 2>/dev/null) \
+        || die "Could not reach GitHub to download Proton (umu-launcher)."
+    mkdir -p "$dest" "$HOME/.local/bin"
+    busy "Downloading Proton launcher…" sh -c "wget -q -O- '$url' | tar -x -C '$dest'" || die "Download failed."
+    ln -sfn "$(find "$dest" -name umu-run -type f | head -1)" "$HOME/.local/bin/umu-run"
+    say "Proton is ready. The first game you start with it downloads GE-Proton (about 500 MB)."
+}
+
+# ---------------------------------------------------------------- misc
+cmd_status() {
+    echo "Windows prefix : $WINEPREFIX $(prefix_ready && echo '(ready)' || echo '(not set up yet)')"
+    echo "Engine         : $(cat "$STATE/wine-version" 2>/dev/null)"
+    echo "Native DLLs    : $(tr '\n' ' ' < "$STATE/native-dlls" 2>/dev/null)"
+    echo "Imported DLLs  : $(tr '\n' ' ' < "$STATE/imported-dlls" 2>/dev/null)"
+    echo "Components     : $(installed_verbs | tr '\n' ' ')"
+    echo "Vulkan GPU     : $(vulkaninfo --summary 2>/dev/null | awk -F= '/deviceName/ {gsub(/^ +/,"",$2); print $2; exit}')"
+    echo "Proton (umu)   : $(command -v umu-run || echo 'not installed: thinkos-winsys proton')"
+}
+
+case "${1:-}" in
+    init)       shift; cmd_init "$@" ;;
+    components) shift; cmd_components ;;
+    install)    shift; cmd_install "$@" ;;
+    import)     shift; cmd_import "$@" ;;
+    proton)     shift; cmd_proton ;;
+    settings)   shift; cmd_init; exec wine winecfg ;;
+    repair)     shift; rm -f "$WINEPREFIX/.thinkos-version"; cmd_init ;;
+    status)     shift; cmd_status ;;
+    *) sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+esac

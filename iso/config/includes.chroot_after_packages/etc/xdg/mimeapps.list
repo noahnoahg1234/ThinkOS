@@ -1,8 +1,13 @@
 [Default Applications]
-application/x-ms-dos-executable=thinkos-windows-open.desktop
-application/x-msdownload=thinkos-windows-open.desktop
-application/x-msdos-program=thinkos-windows-open.desktop
-application/vnd.microsoft.portable-executable=thinkos-windows-open.desktop
-application/x-msi=thinkos-windows-open.desktop
-application/x-bat=thinkos-windows-open.desktop
-application/x-ms-shortcut=thinkos-windows-open.desktop
+application/x-ms-dos-executable=thinkos-run.desktop
+application/x-msdownload=thinkos-run.desktop
+application/x-msdos-program=thinkos-run.desktop
+application/vnd.microsoft.portable-executable=thinkos-run.desktop
+application/x-msi=thinkos-run.desktop
+application/x-bat=thinkos-run.desktop
+application/x-ms-shortcut=thinkos-run.desktop
+
+[Added Associations]
+application/x-ms-dos-executable=thinkos-run.desktop;thinkos-run-proton.desktop;
+application/x-msdownload=thinkos-run.desktop;thinkos-run-proton.desktop;
+application/vnd.microsoft.portable-executable=thinkos-run.desktop;thinkos-run-proton.desktop;

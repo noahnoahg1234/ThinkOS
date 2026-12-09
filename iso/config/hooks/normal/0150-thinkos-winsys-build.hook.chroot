@@ -1,0 +1,4 @@
+#!/bin/sh
+# Fill /Windows with a real C:\Windows tree and the Proton-style graphics layer.
+set -e
+/usr/local/sbin/thinkos-winsys-build

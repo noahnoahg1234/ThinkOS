@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Windows Settings
+Comment=Windows version, drives, DLLs and graphics for Windows programs
+Exec=thinkos-winsys settings
+Icon=preferences-system
+Terminal=false
+Categories=System;X-ThinkOS-Windows;
+

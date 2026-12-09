@@ -1,9 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=Windows File Explorer
-Comment=Windows File Explorer in its own window
-Exec=thinkos-windows app explorer
-Icon=system-file-manager
-Terminal=false
-Categories=System;Emulator;
-

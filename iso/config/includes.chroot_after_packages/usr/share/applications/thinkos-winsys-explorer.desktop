@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Windows Explorer
+Comment=Browse files the way Windows programs see them
+Exec=thinkos-run explorer
+Icon=system-file-manager
+Terminal=false
+Categories=System;X-ThinkOS-Windows;
+

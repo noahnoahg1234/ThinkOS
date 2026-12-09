@@ -1,4 +1,4 @@
-favorites=firefox-esr.desktop,thunar.desktop,thinkos-windows-desktop.desktop,thinkos-windows-explorer.desktop,xfce4-terminal.desktop,org.xfce.mousepad.desktop,xfce-settings-manager.desktop
+favorites=firefox-esr.desktop,thunar.desktop,thinkos-winsys-components.desktop,thinkos-winsys-uninstaller.desktop,thinkos-winsys-cmd.desktop,xfce4-terminal.desktop,org.xfce.mousepad.desktop,xfce-settings-manager.desktop
 button-title=Start
 button-icon=thinkos-start
 show-button-title=true

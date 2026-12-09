@@ -1,9 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=Windows Command Prompt
-Comment=The Windows command prompt in its own window
-Exec=thinkos-windows app cmd
-Icon=utilities-terminal
-Terminal=false
-Categories=System;Emulator;
-

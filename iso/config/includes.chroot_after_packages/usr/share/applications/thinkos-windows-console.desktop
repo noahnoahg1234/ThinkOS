@@ -1,9 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=Windows (console)
-Comment=Boot Windows in a console window (works with Windows Home)
-Exec=thinkos-windows start
-Icon=video-display
-Terminal=false
-Categories=System;Emulator;
-

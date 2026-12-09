@@ -26,8 +26,8 @@ ristretto
 gvfs
 gvfs-backends
 xdg-user-dirs
-network-manager-gnome
-pulseaudio
+network-manager-applet
+pipewire-audio
 pavucontrol
 librsvg2-common
 elementary-xfce-icon-theme
@@ -37,15 +37,11 @@ zenity
 libnotify-bin
 firefox-esr
 
-# ---- real Windows subsystem: KVM virtual machine + RemoteApp windows ----
-qemu-system-x86
-qemu-utils
-ovmf
-swtpm
-swtpm-tools
-freerdp2-x11
-socat
-xorriso
+# ---- Windows Subsystem helpers (Wine, DXVK and the i386 libraries are
+#      installed by hooks/normal/0050-thinkos-winsys-packages) ----
+python3
+vulkan-tools
+desktop-file-utils
 
 # ---- installer ----
 calamares

@@ -3,8 +3,10 @@
 #
 #   /Users          real home folders            (/home  -> /Users)
 #   /Program Files  third-party applications     (/opt   -> /Program Files)
-#   /Windows        the real-Windows subsystem: VM disk, installers, tools,
-#                   plus Fonts and Temp shortcuts
+#   /Program Files (x86)  32-bit Windows applications
+#   /Windows        C:\Windows of the ThinkOS Windows Subsystem: system32,
+#                   syswow64, Fonts, the DirectX-to-Vulkan layer ... (built by
+#                   thinkos-winsys-build)
 #   /Linux          shortcuts to every standard Linux folder (bin, etc, usr...)
 #
 # The standard Linux folders stay where they are: programs expect them there.
@@ -57,39 +59,27 @@ ThinkOS leaves them in place and only hides them from the file manager.
   media, mnt       USB sticks and other drives
 EOF
 
-# ---- /Windows: the real-Windows subsystem ----
-mkdir -p "$R/Windows/VM" "$R/Windows/Installers" "$R/Windows/Tools"
-ln -sfn /usr/share/fonts "$R/Windows/Fonts"
-ln -sfn /tmp "$R/Windows/Temp"
-ln -sfn /usr/local/bin "$R/Windows/System32"
-# VM disks and installers are shared by everyone in the kvm group (who can also run VMs)
-if [ -z "$R" ] && getent group kvm >/dev/null 2>&1; then
-    chgrp kvm "$R/Windows/VM" "$R/Windows/Installers"
-    chmod 2775 "$R/Windows/VM" "$R/Windows/Installers"
-fi
-if [ -d "$R/usr/local/share/thinkos/windows-tools" ]; then
-    cp -a "$R/usr/local/share/thinkos/windows-tools/." "$R/Windows/Tools/"
-fi
+# ---- /Windows and /Program Files (x86): C:\ of the Windows Subsystem ----
+mkdir -p "$R/Windows" "$R/Program Files (x86)" "$R/Users/Public"
+# remove the shortcuts older ThinkOS versions put here
+for l in Fonts Temp System32; do
+    if [ -L "$R/Windows/$l" ]; then rm "$R/Windows/$l"; fi
+done
+rm -rf "$R/Windows/VM" "$R/Windows/Installers" "$R/Windows/Tools"
 cat > "$R/Windows/README.txt" <<'EOF'
-ThinkOS runs REAL Microsoft Windows here, not Wine.
+This is C:\Windows for the ThinkOS Windows Subsystem.
 
-Windows runs in a fast KVM virtual machine. Its programs open as ordinary
-windows on the ThinkOS desktop (RDP RemoteApp), and your Users folder is shared
-with it.
+Windows programs run directly on ThinkOS, without a virtual machine. They see
+this folder as C:\Windows, /Program Files as C:\Program Files and your home
+folder as C:\Users\<you>.
 
-  Installers\   put your Windows .iso here (you need your own copy and license)
-  VM\           the Windows virtual hard disk and its firmware/TPM state
-  Tools\        files to run inside Windows once (enable-remoteapp.reg)
-  Fonts         shortcut to the system fonts
-  Temp          shortcut to the temporary folder
-  System32      shortcut to the ThinkOS system tools
+  system32\     64-bit system files (Wine's Windows API, plus DXVK for DirectX 8-11)
+  syswow64\     32-bit system files
+  Fonts\        Windows fonts (add your own or import them from your Windows copy)
 
-Start with the "Windows Setup" icon on the desktop, or run:  thinkos-windows setup
-To open a Windows program in its own window:  thinkos-windows app notepad
-Double-clicking a .exe in your Users folder opens it in Windows.
-
-RemoteApp windows need Windows Pro, Enterprise or Education.
-On Windows Home, use the full Windows desktop:  thinkos-windows start
+Genuine Microsoft components (Visual C++, DirectX, .NET runtimes) are installed
+automatically the first time a program needs them. To import fonts and DLLs from
+a Windows copy you own, open "Windows Components" in the Start menu.
 EOF
 
 # ---- hide the standard Linux folders from the root view ----

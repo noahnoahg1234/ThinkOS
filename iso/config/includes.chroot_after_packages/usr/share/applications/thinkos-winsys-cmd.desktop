@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Command Prompt
+Comment=The Windows command prompt
+Exec=thinkos-run cmd
+Icon=utilities-terminal
+Terminal=false
+Categories=System;X-ThinkOS-Windows;
+

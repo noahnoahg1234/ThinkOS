@@ -22,3 +22,5 @@ for f in "$desk"/*.desktop; do
     gio set -t string "$f" metadata::xfce-exe-checksum "$(sha256sum "$f" | cut -d' ' -f1)" 2>/dev/null
 done
 mkdir -p "$(dirname "$stamp")" && touch "$stamp"
+# set up the Windows Subsystem in the background, so the first .exe starts quickly
+nohup thinkos-winsys init --quiet >/dev/null 2>&1 &

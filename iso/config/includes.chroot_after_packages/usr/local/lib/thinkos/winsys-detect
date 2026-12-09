@@ -1,0 +1,221 @@
+#!/usr/bin/python3 -I
+"""winsys-detect: which Microsoft runtimes does a Windows program need?
+
+Reads the PE import tables (normal and delay-load) of a .exe and of the DLLs
+next to it, plus the .NET (CLR) header, and prints one winetricks verb per line
+for each genuine Microsoft component the program depends on but does not ship.
+
+    winsys-detect PROGRAM.exe            -> verbs, one per line
+    winsys-detect --explain PROGRAM.exe  -> verb<TAB>reason
+"""
+import json
+import re
+import struct
+import sys
+from pathlib import Path
+
+# DLL (lower case, no extension) -> winetricks verb
+DLL_VERBS = {}
+
+
+def _map(verb, *names):
+    for n in names:
+        DLL_VERBS[n] = verb
+
+
+_map("vcrun2022", "msvcp140", "msvcp140_1", "msvcp140_2", "msvcp140_atomic_wait",
+     "msvcp140_codecvt_ids", "vcruntime140", "vcruntime140_1", "concrt140",
+     "vcomp140", "vcamp140", "mfc140", "mfc140u", "mfcm140", "mfcm140u")
+_map("vcrun2013", "msvcp120", "msvcr120", "mfc120", "mfc120u", "vcomp120")
+_map("vcrun2012", "msvcp110", "msvcr110", "mfc110", "mfc110u", "vcomp110")
+_map("vcrun2010", "msvcp100", "msvcr100", "mfc100", "mfc100u", "vcomp100")
+_map("vcrun2008", "msvcp90", "msvcr90", "mfc90", "mfc90u", "vcomp90")
+_map("vcrun2005", "msvcp80", "msvcr80", "mfc80", "mfc80u", "vcomp")
+_map("mfc42", "mfc42", "mfc42u")
+_map("vb6run", "msvbvm60")
+_map("msxml4", "msxml4")
+_map("d3dx9", *[f"d3dx9_{i}" for i in range(24, 44)])
+_map("d3dx10", *[f"d3dx10_{i}" for i in range(33, 44)], "d3dx10")
+_map("d3dx11_43", "d3dx11_42", "d3dx11_43")
+_map("d3dcompiler_43", "d3dcompiler_43")
+_map("d3dcompiler_47", "d3dcompiler_47")
+_map("xact", *[f"xactengine2_{i}" for i in range(0, 11)],
+     *[f"xactengine3_{i}" for i in range(0, 8)])
+_map("physx", "physxloader", "physxcore", "physxcooking", "physxcudart_20")
+
+REASONS = {
+    "vcrun2022": "Microsoft Visual C++ 2015-2022 runtime",
+    "vcrun2013": "Microsoft Visual C++ 2013 runtime",
+    "vcrun2012": "Microsoft Visual C++ 2012 runtime",
+    "vcrun2010": "Microsoft Visual C++ 2010 runtime",
+    "vcrun2008": "Microsoft Visual C++ 2008 runtime",
+    "vcrun2005": "Microsoft Visual C++ 2005 runtime",
+    "mfc42": "Microsoft Foundation Classes 4.2",
+    "vb6run": "Visual Basic 6 runtime",
+    "msxml4": "Microsoft XML 4.0",
+    "d3dx9": "DirectX 9 extensions (D3DX9)",
+    "d3dx10": "DirectX 10 extensions (D3DX10)",
+    "d3dx11_43": "DirectX 11 extensions (D3DX11)",
+    "d3dcompiler_43": "DirectX shader compiler 43",
+    "d3dcompiler_47": "DirectX shader compiler 47",
+    "xact": "DirectX audio (XACT)",
+    "physx": "NVIDIA PhysX",
+    "dotnet48": ".NET Framework 4.8",
+    "dotnet35": ".NET Framework 3.5",
+    "xna40": "XNA Framework 4.0",
+}
+
+
+class PE:
+    def __init__(self, data):
+        self.d = data
+        if data[:2] != b"MZ":
+            raise ValueError("not a Windows program")
+        pe = struct.unpack_from("<I", data, 0x3C)[0]
+        if data[pe:pe + 4] != b"PE\0\0":
+            raise ValueError("not a PE file")
+        coff = pe + 4
+        nsec, = struct.unpack_from("<H", data, coff + 2)
+        optsize, = struct.unpack_from("<H", data, coff + 16)
+        opt = coff + 20
+        magic, = struct.unpack_from("<H", data, opt)
+        self.pe32plus = magic == 0x20B
+        self.imagebase = (struct.unpack_from("<Q", data, opt + 24)[0] if self.pe32plus
+                          else struct.unpack_from("<I", data, opt + 28)[0])
+        ddir = opt + (112 if self.pe32plus else 96)
+        ndirs, = struct.unpack_from("<I", data, ddir - 4)
+        self.dirs = [struct.unpack_from("<II", data, ddir + 8 * i) for i in range(min(ndirs, 16))]
+        self.sections = []
+        sec = opt + optsize
+        for i in range(nsec):
+            vsize, vaddr, rawsize, rawptr = struct.unpack_from("<IIII", data, sec + 40 * i + 8)
+            self.sections.append((vaddr, max(vsize, rawsize), rawptr))
+
+    def off(self, rva):
+        for vaddr, size, rawptr in self.sections:
+            if vaddr <= rva < vaddr + size:
+                return rva - vaddr + rawptr
+        return None
+
+    def cstr(self, rva):
+        o = self.off(rva)
+        if o is None:
+            return ""
+        end = self.d.find(b"\0", o, o + 260)
+        return self.d[o:end].decode("ascii", "replace")
+
+    def directory(self, i):
+        return self.dirs[i] if i < len(self.dirs) else (0, 0)
+
+    def imports(self):
+        names = set()
+        rva, size = self.directory(1)
+        o = self.off(rva) if size else None
+        while o is not None and o + 20 <= len(self.d):
+            oft, _, _, name, ft = struct.unpack_from("<IIIII", self.d, o)
+            if not (oft or name or ft):
+                break
+            names.add(self.cstr(name))
+            o += 20
+        rva, size = self.directory(13)  # delay-load imports
+        o = self.off(rva) if size else None
+        while o is not None and o + 32 <= len(self.d):
+            attrs, name = struct.unpack_from("<II", self.d, o)
+            if not name:
+                break
+            if not attrs & 1:            # old style: virtual address, not RVA
+                name -= self.imagebase & 0xFFFFFFFF
+            names.add(self.cstr(name))
+            o += 32
+        return {n.lower().removesuffix(".dll") for n in names if n}
+
+    def clr_version(self):
+        """'v4.0.30319' etc. for .NET assemblies, else None."""
+        rva, size = self.directory(14)
+        if not size:
+            return None
+        o = self.off(rva)
+        if o is None:
+            return "v4"
+        md_rva, = struct.unpack_from("<I", self.d, o + 8)
+        m = self.off(md_rva)
+        if m is None or self.d[m:m + 4] != b"BSJB":
+            return "v4"
+        length, = struct.unpack_from("<I", self.d, m + 12)
+        return self.d[m + 16:m + 16 + length].split(b"\0")[0].decode("ascii", "replace")
+
+
+def dotnet_core_verbs(exe):
+    """.NET 5+ apps carry <name>.runtimeconfig.json next to the apphost."""
+    cfg = exe.with_suffix(".runtimeconfig.json")
+    if not cfg.exists():
+        return []
+    try:
+        opts = json.loads(cfg.read_text(encoding="utf-8-sig"))["runtimeOptions"]
+    except (ValueError, KeyError, OSError):
+        return []
+    fws = opts.get("frameworks") or [opts.get("framework") or {}]
+    verbs = []
+    for fw in fws:
+        major = str(fw.get("version", "")).split(".")[0]
+        if not major.isdigit():
+            continue
+        if fw.get("name") == "Microsoft.WindowsDesktop.App":
+            verbs.append(f"dotnetdesktop{major}")
+        elif fw.get("name") == "Microsoft.NETCore.App":
+            verbs.append(f"dotnet{major}")
+    return verbs
+
+
+def detect(exe):
+    exe = Path(exe)
+    found = {}
+    folder = exe.parent
+    shipped = {p.stem.lower() for p in folder.glob("*") if p.suffix.lower() == ".dll"}
+    targets = [exe] + sorted(p for p in folder.glob("*") if p.suffix.lower() == ".dll")[:200]
+    for f in targets:
+        try:
+            pe = PE(f.read_bytes())
+        except (ValueError, struct.error, OSError):
+            continue
+        for dll in pe.imports():
+            verb = DLL_VERBS.get(dll)
+            if verb and dll not in shipped:
+                found.setdefault(verb, f"{f.name} uses {dll}.dll")
+        if f == exe:
+            ver = pe.clr_version()
+            if ver:
+                verb = "dotnet35" if ver.startswith("v2") else "dotnet48"
+                found.setdefault(verb, f"{f.name} is a .NET {ver} program")
+                if b"Microsoft.Xna.Framework" in pe.d:
+                    found.setdefault("xna40", f"{f.name} uses XNA")
+    core = dotnet_core_verbs(exe)
+    for verb in core:
+        if verb.startswith("dotnet") and f"dotnetdesktop{verb[6:]}" in core:
+            continue  # the Desktop runtime already contains the base runtime
+        found.setdefault(verb, f"{exe.name} targets .NET {verb.lstrip('dotnetdesktop')}")
+    return found
+
+
+def reason(verb, why):
+    if verb in REASONS:
+        return REASONS[verb]
+    m = re.fullmatch(r"dotnet(desktop)?(\d+)", verb)
+    if m:
+        return f".NET {m.group(2)} {'Desktop ' if m.group(1) else ''}Runtime"
+    return why
+
+
+def main(argv):
+    explain = "--explain" in argv
+    args = [a for a in argv if a != "--explain"]
+    if len(args) != 1:
+        print(__doc__.strip(), file=sys.stderr)
+        return 2
+    for verb, why in detect(args[0]).items():
+        print(f"{verb}\t{reason(verb, why)} ({why})" if explain else verb)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
