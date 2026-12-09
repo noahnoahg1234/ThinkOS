@@ -1,0 +1,115 @@
+#!/bin/bash
+# thinkos-layout: give the root of the disk a "C:\"-style top level.
+#
+#   /Users          real home folders            (/home  -> /Users)
+#   /Program Files  third-party applications     (/opt   -> /Program Files)
+#   /Windows        the real-Windows subsystem: VM disk, installers, tools,
+#                   plus Fonts and Temp shortcuts
+#   /Linux          shortcuts to every standard Linux folder (bin, etc, usr...)
+#
+# The standard Linux folders stay where they are: programs expect them there.
+# /.hidden tucks them out of sight in file managers that read it, so "My Computer"
+# shows the four top-level folders. Safe to run more than once.
+set -euo pipefail
+
+ROOT="${1:-/}"
+R="${ROOT%/}"
+
+# move_and_link OLD NEW: move OLD's contents into NEW, then make OLD a symlink to NEW
+move_and_link() {
+    local old="$R/$1" new="$R/$2" target="$2"
+    mkdir -p "$new"
+    if [ -L "$old" ]; then
+        return 0
+    fi
+    if [ -d "$old" ]; then
+        shopt -s dotglob nullglob
+        local item
+        for item in "$old"/*; do
+            mv "$item" "$new"/
+        done
+        shopt -u dotglob nullglob
+        rmdir "$old"
+    fi
+    ln -s "$target" "$old"
+}
+
+move_and_link home Users
+move_and_link opt "Program Files"
+chmod 755 "$R/Users" "$R/Program Files"
+
+# ---- /Linux: a tidy view of the real Linux tree ----
+mkdir -p "$R/Linux"
+for d in bin boot dev etc home lib lib32 lib64 media mnt opt proc root run sbin srv sys tmp usr var; do
+    if [ -e "$R/$d" ] || [ -L "$R/$d" ]; then
+        ln -sfn "/$d" "$R/Linux/$d"
+    fi
+done
+cat > "$R/Linux/README.txt" <<'EOF'
+This folder holds shortcuts to the standard Linux folders, which really live at
+the top of the disk (/usr, /etc, /var ...). Linux programs need them there, so
+ThinkOS leaves them in place and only hides them from the file manager.
+
+  bin, sbin, usr   programs and libraries
+  etc              system settings
+  var              logs, caches and app data
+  boot             the kernel and boot loader
+  media, mnt       USB sticks and other drives
+EOF
+
+# ---- /Windows: the real-Windows subsystem ----
+mkdir -p "$R/Windows/VM" "$R/Windows/Installers" "$R/Windows/Tools"
+ln -sfn /usr/share/fonts "$R/Windows/Fonts"
+ln -sfn /tmp "$R/Windows/Temp"
+ln -sfn /usr/local/bin "$R/Windows/System32"
+# VM disks and installers are shared by everyone in the kvm group (who can also run VMs)
+if [ -z "$R" ] && getent group kvm >/dev/null 2>&1; then
+    chgrp kvm "$R/Windows/VM" "$R/Windows/Installers"
+    chmod 2775 "$R/Windows/VM" "$R/Windows/Installers"
+fi
+if [ -d "$R/usr/local/share/thinkos/windows-tools" ]; then
+    cp -a "$R/usr/local/share/thinkos/windows-tools/." "$R/Windows/Tools/"
+fi
+cat > "$R/Windows/README.txt" <<'EOF'
+ThinkOS runs REAL Microsoft Windows here, not Wine.
+
+Windows runs in a fast KVM virtual machine. Its programs open as ordinary
+windows on the ThinkOS desktop (RDP RemoteApp), and your Users folder is shared
+with it.
+
+  Installers\   put your Windows .iso here (you need your own copy and license)
+  VM\           the Windows virtual hard disk and its firmware/TPM state
+  Tools\        files to run inside Windows once (enable-remoteapp.reg)
+  Fonts         shortcut to the system fonts
+  Temp          shortcut to the temporary folder
+  System32      shortcut to the ThinkOS system tools
+
+Start with the "Windows Setup" icon on the desktop, or run:  thinkos-windows setup
+To open a Windows program in its own window:  thinkos-windows app notepad
+Double-clicking a .exe in your Users folder opens it in Windows.
+
+RemoteApp windows need Windows Pro, Enterprise or Education.
+On Windows Home, use the full Windows desktop:  thinkos-windows start
+EOF
+
+# ---- hide the standard Linux folders from the root view ----
+{
+    for d in bin boot dev etc home lib lib32 lib64 libx32 lost+found media mnt opt proc root run sbin srv sys tmp usr var \
+             initrd.img initrd.img.old vmlinuz vmlinuz.old; do
+        echo "$d"
+    done
+} > "$R/.hidden"
+
+# ---- new accounts go in /Users ----
+if [ -f "$R/etc/adduser.conf" ]; then
+    sed -i 's|^#\?DHOME=.*|DHOME=/Users|' "$R/etc/adduser.conf"
+fi
+if [ -f "$R/etc/default/useradd" ]; then
+    if grep -q '^#\? *HOME=' "$R/etc/default/useradd"; then
+        sed -i 's|^#\? *HOME=.*|HOME=/Users|' "$R/etc/default/useradd"
+    else
+        echo 'HOME=/Users' >> "$R/etc/default/useradd"
+    fi
+fi
+
+echo "thinkos-layout: /Users, /Program Files, /Windows and /Linux are ready"

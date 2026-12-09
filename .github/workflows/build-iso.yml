@@ -1,0 +1,39 @@
+name: Build ThinkOS ISO
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check generated theme assets are up to date
+        run: |
+          python3 tools/gen_theme.py
+          git diff --exit-code
+      - name: Shellcheck
+        run: |
+          shellcheck build.sh iso/auto/* iso/config/hooks/normal/* \
+            iso/config/includes.chroot_after_packages/usr/local/bin/* \
+            iso/config/includes.chroot_after_packages/usr/local/sbin/*
+
+  iso:
+    needs: lint
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache
+      - name: Build ISO
+        run: ./build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: thinkos-iso
+          path: iso/thinkos-amd64.hybrid.iso
+          compression-level: 0

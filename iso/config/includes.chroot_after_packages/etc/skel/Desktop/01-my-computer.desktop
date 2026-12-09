@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=My Computer
+Exec=thunar /
+Icon=computer
+Terminal=false

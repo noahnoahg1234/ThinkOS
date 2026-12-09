@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Windows Desktop
+Exec=thinkos-windows desktop
+Icon=computer
+Terminal=false

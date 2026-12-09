@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Windows Setup
+Comment=Install genuine Windows in a virtual machine (bring your own .iso and license)
+Exec=thinkos-windows setup
+Icon=media-optical
+Terminal=false
+Categories=System;Emulator;
+

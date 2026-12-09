@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Open with Windows
+Comment=Run this program in Windows
+Exec=thinkos-windows open %f
+Icon=application-x-executable
+Terminal=false
+Categories=System;Emulator;
+NoDisplay=true
+MimeType=application/x-ms-dos-executable;application/x-msdownload;application/x-msdos-program;application/vnd.microsoft.portable-executable;application/x-msi;application/x-bat;application/x-ms-shortcut;

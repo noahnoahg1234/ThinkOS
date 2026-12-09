@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<channel name="xfwm4" version="1.0">
+  <property name="general" type="empty">
+    <property name="theme" type="string" value="ThinkClassic"/>
+    <property name="title_font" type="string" value="DejaVu Sans Bold 9"/>
+    <property name="title_alignment" type="string" value="left"/>
+    <property name="button_layout" type="string" value="O|HMC"/>
+    <property name="use_compositing" type="bool" value="false"/>
+    <property name="workspace_count" type="int" value="1"/>
+    <property name="placement_mode" type="string" value="center"/>
+    <property name="box_move" type="bool" value="false"/>
+    <property name="snap_to_border" type="bool" value="true"/>
+  </property>
+</channel>

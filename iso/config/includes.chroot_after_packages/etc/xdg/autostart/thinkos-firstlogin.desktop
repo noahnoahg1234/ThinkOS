@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=ThinkOS first login
+Exec=/usr/local/bin/thinkos-firstlogin
+NoDisplay=true
+OnlyShowIn=XFCE;
+X-XFCE-Autostart-Override=true

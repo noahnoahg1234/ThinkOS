@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Shut Down Windows
+Comment=Shut the Windows virtual machine down
+Exec=thinkos-windows stop
+Icon=system-shutdown
+Terminal=false
+Categories=System;Emulator;
+

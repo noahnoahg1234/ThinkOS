@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Windows Setup
+Exec=thinkos-windows setup
+Icon=media-optical
+Terminal=false

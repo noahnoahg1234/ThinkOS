@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Windows Desktop
+Comment=Open the full Windows desktop
+Exec=thinkos-windows desktop
+Icon=computer
+Terminal=false
+Categories=System;Emulator;
+

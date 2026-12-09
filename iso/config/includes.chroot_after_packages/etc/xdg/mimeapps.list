@@ -1,0 +1,8 @@
+[Default Applications]
+application/x-ms-dos-executable=thinkos-windows-open.desktop
+application/x-msdownload=thinkos-windows-open.desktop
+application/x-msdos-program=thinkos-windows-open.desktop
+application/vnd.microsoft.portable-executable=thinkos-windows-open.desktop
+application/x-msi=thinkos-windows-open.desktop
+application/x-bat=thinkos-windows-open.desktop
+application/x-ms-shortcut=thinkos-windows-open.desktop
