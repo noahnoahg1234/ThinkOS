@@ -24,3 +24,4 @@ __pycache__/
 iso/config/hooks/normal/[1-9]*.hook.*
 iso/.lock
 iso/.build-rc
+tests/boot-test-output/
