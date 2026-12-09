@@ -13,6 +13,7 @@ cd "$(dirname "$0")/.."
 ISO="${1:-iso/titeos-amd64.hybrid.iso}"
 OUT="${2:-tests/boot-test-output}"
 mkdir -p "$OUT"
+OUT=$(realpath "$OUT")   # QEMU changes to / when it daemonizes
 MON="$OUT/monitor.sock"
 rm -f "$MON" "$OUT"/*.png
 
