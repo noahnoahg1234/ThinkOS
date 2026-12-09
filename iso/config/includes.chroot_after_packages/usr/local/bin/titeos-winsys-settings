@@ -385,12 +385,10 @@ class Form(Gtk.Grid):
         self.row += 1
         return w
 
-    def spin(self, key, text, lo, hi, step=1, tip=None, zero=None):
+    def spin(self, key, text, lo, hi, step=1, tip=None):
         lab = Gtk.Label(label=text, xalign=0)
         w = Gtk.SpinButton.new_with_range(lo, hi, step)
         w.set_value(int(self.st[key]))
-        if zero:
-            w.connect("output", lambda s: (s.set_text(zero), True)[1] if s.get_value() == 0 else False)
         w.connect("value-changed", lambda s: self.st.__setitem__(key, int(s.get_value())))
         if tip:
             w.set_tooltip_text(tip)
@@ -460,7 +458,7 @@ def page_graphics(st):
         ("wine", "Wine's built-in vkd3d")])
     f.combo("vsync", "Vertical sync", [("app", "Let the program decide"), ("off", "Always off"),
                                          ("on", "Always on")])
-    f.spin("fps_limit", "Frame rate limit", 0, 1000, 5, "0 means no limit.", zero="No limit")
+    f.spin("fps_limit", "Frame rate limit (0 = no limit)", 0, 1000, 5)
     f.combo("anisotropy", "Anisotropic filtering", [("app", "Let the program decide"), ("2", "2x"),
                                                      ("4", "4x"), ("8", "8x"), ("16", "16x")])
     f.combo("max_frame_latency", "Maximum frame latency", [
@@ -488,8 +486,8 @@ def page_gaming(st):
     f.check("gamemode", "Use GameMode while a Windows program runs",
             "Raises the CPU governor and process priority.")
     f.check("laa", "Let 32-bit programs use 4 GB of memory (large address aware)")
-    f.spin("cpu_limit", "Limit to this many CPU cores", 0, 128, 1,
-           "Some old games crash with many cores. 0 means all cores.", zero="All cores")
+    f.spin("cpu_limit", "Limit to this many CPU cores (0 = all)", 0, 128, 1,
+           "Some old games crash on computers with many cores.")
     f.heading("Overlays")
     f.check("mangohud", "Show MangoHud (frame rate, CPU, GPU)")
     f.combo("dxvk_hud", "DXVK overlay", [("off", "Off"), ("fps", "Frame rate"),

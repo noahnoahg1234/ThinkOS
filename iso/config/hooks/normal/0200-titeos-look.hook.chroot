@@ -35,7 +35,7 @@ if [ -f /usr/share/wine/fonts/tahoma.ttf ]; then
 fi
 
 # the installer is "Install TiteOS"
-find /usr/share/applications /etc/skel -name 'install-debian.desktop' -exec sed -i \
+find /usr/share/applications /etc/skel -name '*install-debian.desktop' -exec sed -i \
     -e 's/^Name\(\[[^]]*\]\)\?=.*/Name\1=Install TiteOS/' \
     -e 's/^Comment\(\[[^]]*\]\)\?=.*/Comment\1=Install TiteOS on this computer/' {} + 2>/dev/null || true
 

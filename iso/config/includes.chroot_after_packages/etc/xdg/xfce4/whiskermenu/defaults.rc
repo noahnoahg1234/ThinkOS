@@ -1,4 +1,4 @@
-favorites=firefox-esr.desktop,thunar.desktop,titeos-winsys-components.desktop,titeos-winsys-uninstaller.desktop,titeos-winsys-cmd.desktop,xfce4-terminal.desktop,org.xfce.mousepad.desktop,xfce-settings-manager.desktop
+favorites=firefox-esr.desktop,thunar.desktop,titeos-winsys-settings.desktop,titeos-winsys-components.desktop,titeos-winsys-uninstaller.desktop,titeos-winsys-cmd.desktop,xfce4-terminal.desktop,org.xfce.mousepad.desktop,xfce-settings-manager.desktop
 button-title=Start
 button-icon=titeos-start
 show-button-title=true

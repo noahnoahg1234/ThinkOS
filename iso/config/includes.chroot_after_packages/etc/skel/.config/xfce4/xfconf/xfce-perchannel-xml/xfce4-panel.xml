@@ -40,6 +40,7 @@
       <property name="favorites" type="array">
         <value type="string" value="firefox-esr.desktop"/>
         <value type="string" value="thunar.desktop"/>
+        <value type="string" value="titeos-winsys-settings.desktop"/>
         <value type="string" value="titeos-winsys-components.desktop"/>
         <value type="string" value="titeos-winsys-uninstaller.desktop"/>
         <value type="string" value="titeos-winsys-cmd.desktop"/>
